@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Financeiro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/css/styles.css" />
+  </head>
+  <body class="bg-slate-50 font-['Plus_Jakarta_Sans']">
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <div
+      id="auth-container"
+      class="min-h-screen flex items-center justify-center bg-[#172554] p-4"
+    >
+      <div class="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md">
+        <div class="text-center mb-6">
+          <h1 class="text-2xl font-black text-blue-900">Gestor Financeiro</h1>
+          <p class="text-sm text-slate-500 mt-1">
+            Controle inteligente, finanças sem complicação.
+          </p>
+        </div>
+        <div class="flex mb-6 border-b border-slate-100">
+          <button
+            id="tabLogin"
+            class="flex-1 py-2 border-b-2 border-blue-600 text-blue-600 font-bold"
+          >
+            Entrar
+          </button>
+          <button
+            id="tabRegister"
+            class="flex-1 py-2 border-b-2 border-transparent text-slate-400 font-bold"
+          >
+            Criar Conta
+          </button>
+        </div>
+
+        <form id="loginForm" class="space-y-4">
+          <input
+            type="email"
+            id="loginEmail"
+            placeholder="E-mail"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+            required
+          />
+          <input
+            type="password"
+            id="loginPassword"
+            placeholder="Senha"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+            required
+          />
+          <button
+            type="submit"
+            class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700"
+          >
+            Entrar
+          </button>
+        </form>
+
+        <form id="registerForm" class="space-y-4 hidden">
+          <input
+            type="text"
+            id="registerName"
+            placeholder="Nome Completo"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+            required
+          />
+          <input
+            type="text"
+            id="registerProfession"
+            placeholder="Profissão"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+          />
+          <input
+            type="tel"
+            id="registerPhone"
+            placeholder="Celular (WhatsApp)"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+          />
+          <input
+            type="email"
+            id="registerEmail"
+            placeholder="E-mail"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+            required
+          />
+          <input
+            type="password"
+            id="registerPassword"
+            placeholder="Senha"
+            class="w-full p-3 bg-slate-50 rounded-xl outline-none border border-slate-100"
+            required
+          />
+          <button
+            type="submit"
+            class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700"
+          >
+            Criar Conta
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div id="app-container" class="hidden">
+      <header id="app-header" class="app-header">
+        <div class="flex flex-col justify-center">
+          <h1
+            id="header-title"
+            class="text-sm font-bold text-white leading-tight"
+          >
+            Financeiro Pro
+          </h1>
+        </div>
+
+        <div class="header-user-profile flex items-center gap-3">
+          <div class="text-right">
+            <p class="user-name-display text-[11px] font-bold text-white">
+              Usuário
+            </p>
+          </div>
+          <div
+            class="user-avatar w-9 h-9 rounded-xl bg-white/20 text-white flex items-center justify-center font-bold text-xs border border-white/30 backdrop-blur-sm"
+          >
+            <span class="user-initials">--</span>
+          </div>
+        </div>
+      </header>
+
+      <aside id="sidebar" class="sidebar" style="display: none">
+        <nav class="grid grid-cols-3 gap-2 w-full">
+          <button
+            onclick="route('dashboard')"
+            id="nav-dashboard"
+            class="nav-item nav-btn flex flex-col items-center p-3 rounded-2xl"
+          >
+            <i class="fa-solid fa-house-chimney text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Início</span>
+          </button>
+          <button
+            onclick="route('receitas')"
+            id="nav-receitas"
+            class="nav-item nav-btn flex flex-col items-center p-3 rounded-2xl"
+          >
+            <i class="fa-solid fa-arrow-up-right-dots text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Receitas</span>
+          </button>
+          <button
+            onclick="route('despesas')"
+            id="nav-despesas"
+            class="nav-item nav-btn flex flex-col items-center p-3 rounded-2xl"
+          >
+            <i class="fa-solid fa-file-invoice-dollar text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Despesas</span>
+          </button>
+          <button
+            onclick="route('investimentos')"
+            id="nav-investimentos"
+            class="nav-item nav-btn flex flex-col items-center p-3 rounded-2xl"
+          >
+            <i class="fa-solid fa-chart-line text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Investir</span>
+          </button>
+          <button
+            onclick="route('configuracoes')"
+            id="nav-configuracoes"
+            class="nav-item nav-btn flex flex-col items-center p-3 rounded-2xl"
+          >
+            <i class="fa-solid fa-gear text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Ajustes</span>
+          </button>
+          <button
+            id="logoutBtn"
+            class="nav-btn flex flex-col items-center p-3 rounded-2xl text-red-400 hover:text-red-300"
+          >
+            <i class="fa-solid fa-right-from-bracket text-lg mb-1"></i>
+            <span class="text-[9px] font-bold">Sair</span>
+          </button>
+        </nav>
+      </aside>
+
+      <button
+        id="mobileMenuBtn"
+        class="mobile-menu-trigger text-white"
+        style="display: none"
+      >
+        <i class="fa-solid fa-bars-staggered"></i>
+      </button>
+
+      <main class="main-content">
+        <div id="app-content"></div>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script type="module" src="/src/js/app.ts"></script>
+  </body>
+</html>

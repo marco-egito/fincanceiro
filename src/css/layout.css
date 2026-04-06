@@ -1,0 +1,259 @@
+/* ============================================
+   LAYOUT.CSS - Menu Gaveta Flutuante (Final)
+   ============================================ */
+
+/* 1. Header Superior Fixo */
+.app-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  background-color: #172554;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  z-index: 1000;
+}
+
+.header-user-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(4px);
+}
+
+.header-user-profile .user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  background-color: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: white;
+}
+
+/* 2. Container Principal */
+#app-container {
+  padding-top: 70px;
+  min-height: 100vh;
+  background-color: #f8fafc;
+}
+
+.main-content {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  /* Espaço generoso no final para rolar até o último item */
+  padding-bottom: 120px;
+}
+
+/* 3. MENU GAVETA FLUTUANTE (SIDEBAR) */
+#sidebar {
+  position: fixed;
+  bottom: 25px; /* Flutuando 25px acima da borda inferior */
+  left: 50%;
+
+  /* Lógica de Centralização + Ocultação */
+  /* -50% no X centraliza horizontalmente */
+  /* 150% no Y empurra para baixo (esconde) */
+  transform: translate(-50%, 150%);
+
+  /* Largura automática estilo Card/Ilha */
+  width: auto;
+  min-width: 300px;
+  max-width: 95%;
+
+  /* Estilo Visual */
+  background-color: white;
+  border: 1px solid #e2e8f0;
+
+  /* Bordas totalmente arredondadas */
+  border-radius: 24px;
+
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  z-index: 1100;
+  padding: 1.5rem 1rem;
+
+  /* Garante que o elemento exista visualmente para a animação */
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  transition: transform 0.35s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+/* "Alça" (Handle) visual */
+#sidebar::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 4px;
+  background-color: #e2e8f0;
+  border-radius: 10px;
+}
+
+/* CLASSE ATIVA: Quando o body tem 'sidebar-open', o menu sobe */
+body.sidebar-open #sidebar {
+  /* Mantém centralizado no X (-50%) e traz para posição original no Y (0) */
+  transform: translate(-50%, 0);
+}
+
+/* LAYOUT DOS BOTÕES:
+   Mobile (Default): Grid de 3 colunas.
+   Como temos 6 itens, ficarão em 2 linhas (3 em cima, 3 embaixo).
+*/
+#sidebar nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+
+/* Estilo dos Botões do Menu */
+#sidebar .nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  border-radius: 16px;
+  color: #64748b;
+  transition: all 0.2s ease;
+  background-color: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  height: auto;
+}
+
+#sidebar .nav-btn i {
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+  color: #3b82f6;
+}
+
+#sidebar .nav-btn span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+/* Hover e Active */
+#sidebar .nav-btn:hover {
+  background-color: #f8fafc;
+}
+
+#sidebar .nav-btn:active,
+#sidebar .nav-btn.active {
+  background-color: #eff6ff; /* Azul muito claro */
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+#sidebar .nav-btn.active i {
+  color: #1e40af;
+}
+
+/* Botão Sair */
+#logoutBtn {
+  background-color: #fef2f2 !important;
+  color: #dc2626 !important;
+}
+#logoutBtn i {
+  color: #ef4444 !important;
+}
+#logoutBtn:hover {
+  background-color: #fee2e2 !important;
+}
+
+/* 4. BOTÃO TRIGGER (FAB) - Visível em Mobile e Desktop */
+#mobileMenuBtn {
+  display: flex !important;
+  position: fixed;
+  bottom: 30px;
+  right: 25px;
+  z-index: 1050;
+  background: #3b82f6;
+  color: white;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  box-shadow: 0 8px 25px rgba(59, 130, 246, 0.5);
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+  transition: transform 0.2s ease;
+}
+
+#mobileMenuBtn:active {
+  transform: scale(0.9);
+}
+
+#mobileMenuBtn:hover {
+  background-color: #2563eb;
+}
+
+/* Quando a gaveta abre, o botão some suavemente para não sobrepor */
+body.sidebar-open #mobileMenuBtn {
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Overlay Escuro */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.sidebar-overlay.visible {
+  display: block;
+  opacity: 1;
+}
+
+/* ============================================
+   RESPONSIVIDADE DESKTOP
+   ============================================ */
+@media (min-width: 1024px) {
+  /* No Desktop, ajustamos o layout interno para uma linha única */
+  #sidebar {
+    min-width: auto;
+    padding: 1rem 2rem;
+  }
+
+  #sidebar nav {
+    /* Muda de Grid para Flex para ficar tudo na mesma linha */
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem; /* Mais espaço entre os ícones no desktop */
+    width: auto;
+  }
+}

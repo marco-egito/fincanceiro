@@ -1,0 +1,334 @@
+/* ============================================
+   PAGES/INVESTIMENTOS.CSS - Gestão de Ativos
+   ============================================ */
+
+/* 1. Botão de Novo Investimento */
+#btnAbrirModalInvestimento {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+  transition: all 0.2s ease;
+  color: white;
+}
+
+#btnAbrirModalInvestimento:hover {
+  box-shadow: 0 6px 15px rgba(59, 130, 246, 0.3);
+  transform: translateY(-2px);
+}
+
+#btnAbrirModalInvestimento:active {
+  transform: translateY(0);
+}
+
+/* 2. Cartão de Resumo (Cards Superiores) */
+.investimentos-summary-card {
+  background-color: white;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  border-left: 4px solid #3b82f6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .investimentos-summary-card {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 8px 20px rgba(59, 130, 246, 0.25);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .investimentos-summary-card h3 {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .investimentos-summary-card span {
+    color: white !important;
+    font-size: 1.5rem;
+    font-weight: 800;
+    margin-top: 0.25rem;
+  }
+}
+
+/* ============================================
+   3. MENU DE ABAS MODERNO (Scrollable Pills)
+   Resolve o problema do menu "Evolução" sumir
+   ============================================ */
+
+.tabs-container {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+
+  /* Permite rolagem horizontal suave */
+  overflow-x: auto;
+  white-space: nowrap;
+
+  /* Esconde a barra de rolagem */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+
+  /* Padding para não cortar a sombra do primeiro/último item */
+  padding: 0.5rem 0.25rem;
+  border-bottom: none; /* Remove borda antiga */
+}
+
+/* Esconde scrollbar no Chrome/Safari */
+.tabs-container::-webkit-scrollbar {
+  display: none;
+}
+
+.btn-tab {
+  flex: 0 0 auto; /* Impede que os botões encolham */
+  padding: 0.6rem 1.25rem;
+  border-radius: 50px; /* Formato Pill (Pílula) */
+  background-color: white;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
+}
+
+.btn-tab:hover {
+  background-color: #f1f5f9;
+  color: #3b82f6;
+}
+
+.btn-tab.active {
+  background-color: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+/* Badges de Categorias */
+.badge-investimento {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Cores das Categorias */
+.cat-fixa {
+  background-color: #eff6ff;
+  color: #1e40af;
+}
+.cat-acoes {
+  background-color: #f3e8ff;
+  color: #6b21a8;
+}
+.cat-fiis {
+  background-color: #e0e7ff;
+  color: #4338ca;
+}
+.cat-cripto {
+  background-color: #ffedd5;
+  color: #c2410c;
+}
+.cat-poupanca {
+  background-color: #ecfccb;
+  color: #3f6212;
+}
+.cat-exterior {
+  background-color: #ccfbf1;
+  color: #0f766e;
+}
+.cat-outros {
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+/* ============================================
+   4. CARD VIEW RESPONSIVO (CORRIGIDO)
+   Regras separadas para Histórico e Detalhamento
+   ============================================ */
+
+@media (max-width: 768px) {
+  /* Reset Geral de Tabela */
+  table,
+  thead,
+  tbody,
+  th,
+  td,
+  tr {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  thead {
+    display: none !important;
+  }
+
+  /* Container do Card (Linha) */
+  tbody tr {
+    background: white;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    border: 1px solid #f1f5f9;
+    position: relative;
+    display: grid !important;
+    gap: 0.5rem;
+  }
+
+  tbody td {
+    padding: 0 !important;
+    border: none !important;
+    text-align: left;
+  }
+
+  /* -------------------------------------------
+     CASO A: HISTÓRICO DE APORTES (#investimentosTableBody)
+     Colunas esperadas: Data, Tipo, Ativo, Valor, Status
+     ------------------------------------------- */
+
+  #investimentosTableBody tr {
+    grid-template-areas:
+      'ativo ativo'
+      'data tipo'
+      'valor status';
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Ativo (Título) */
+  #investimentosTableBody td:nth-child(3) {
+    grid-area: ativo;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #1e293b;
+    margin-bottom: 0.25rem;
+  }
+
+  /* Data */
+  #investimentosTableBody td:nth-child(1) {
+    grid-area: data;
+    font-size: 0.8rem;
+    color: #94a3b8;
+  }
+
+  /* Tipo (Aporte/Retirada) */
+  #investimentosTableBody td:nth-child(2) {
+    grid-area: tipo;
+    justify-self: end;
+  }
+
+  /* Valor */
+  #investimentosTableBody td:nth-child(4) {
+    grid-area: valor;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #2563eb; /* Azul */
+    margin-top: 0.5rem;
+  }
+
+  /* Status (Ações) */
+  #investimentosTableBody td:last-child {
+    grid-area: status;
+    justify-self: end;
+    margin-top: 0.5rem;
+  }
+
+  /* -------------------------------------------
+     CASO B: DETALHAMENTO / MEUS ATIVOS (#ativosTableBody)
+     Colunas esperadas: Ativo, Categoria, Qtde, PM, Atual, Total, Rentab.
+     ------------------------------------------- */
+
+  #ativosTableBody tr {
+    grid-template-areas:
+      'ativo total'
+      'cat   total'
+      'detalhes detalhes';
+    grid-template-columns: 1fr auto;
+    align-items: start;
+  }
+
+  /* Ativo (Nome) */
+  #ativosTableBody td:nth-child(1) {
+    grid-area: ativo;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+  }
+
+  /* Categoria (Badge) */
+  #ativosTableBody td:nth-child(2) {
+    grid-area: cat;
+    margin-top: 2px;
+  }
+
+  /* Valor Total (Grande destaque na direita) */
+  #ativosTableBody td:nth-child(6) {
+    grid-area: total;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #2563eb;
+    text-align: right;
+  }
+
+  /* Container de Detalhes (Preço Médio, Cotação, Rentabilidade) */
+  /* Agrupamos as colunas restantes em uma linha inferior */
+  #ativosTableBody td:nth-child(3), /* Qtde */
+  #ativosTableBody td:nth-child(4), /* PM */
+  #ativosTableBody td:nth-child(5), /* Atual */
+  #ativosTableBody td:nth-child(7)  /* Rentab */ {
+    grid-area: detalhes;
+    display: inline-block !important;
+    width: auto !important;
+    margin-right: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 4px 8px !important;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+  }
+
+  /* Adiciona labels manuais via CSS para os detalhes ficarem claros */
+  #ativosTableBody td:nth-child(4)::before {
+    content: 'PM: ';
+    font-weight: 600;
+  }
+  #ativosTableBody td:nth-child(5)::before {
+    content: 'Atual: ';
+    font-weight: 600;
+  }
+
+  /* Rentabilidade com cor dinâmica */
+  #ativosTableBody td:nth-child(7) {
+    font-weight: 700;
+  }
+}
+
+/* 5. Ajustes de Modal */
+#modalInvestimento .modal-content {
+  border-top: 6px solid #3b82f6;
+}
+#investimentoForm input:focus,
+#investimentoForm select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}

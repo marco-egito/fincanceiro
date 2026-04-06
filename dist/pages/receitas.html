@@ -1,0 +1,164 @@
+<div class="space-y-6">
+  <div class="flex flex-col md:flex-row items-start md:items-center gap-4">
+    <div
+      class="flex items-center gap-1 bg-white border border-slate-200 p-1.5 rounded-xl shadow-sm w-fit max-w-full overflow-x-auto"
+    >
+      <select
+        id="receitaFiltroMes"
+        class="w-auto min-w-max bg-transparent border-none text-[10px] font-bold text-slate-600 outline-none cursor-pointer"
+      >
+        <option value="todos">Todos os meses</option>
+        <option value="01">Janeiro</option>
+        <option value="02">Fevereiro</option>
+        <option value="03">Março</option>
+        <option value="04">Abril</option>
+        <option value="05">Maio</option>
+        <option value="06">Junho</option>
+        <option value="07">Julho</option>
+        <option value="08">Agosto</option>
+        <option value="09">Setembro</option>
+        <option value="10">Outubro</option>
+        <option value="11">Novembro</option>
+        <option value="12">Dezembro</option>
+      </select>
+
+      <div class="w-px h-4 bg-slate-300 mx-1 shrink-0"></div>
+
+      <select
+        id="receitaFiltroAno"
+        class="w-auto min-w-max bg-transparent border-none text-[10px] font-bold text-slate-600 outline-none cursor-pointer"
+      >
+        <option value="todos">Todos os anos</option>
+      </select>
+
+      <div class="w-px h-4 bg-slate-300 mx-1 shrink-0"></div>
+
+      <select
+        id="receitaFiltroFamiliar"
+        class="w-auto min-w-max bg-transparent border-none text-[10px] font-bold text-slate-600 outline-none cursor-pointer"
+      >
+        <option value="todos">Família</option>
+      </select>
+    </div>
+
+    <button
+      id="btnAbrirModalReceita"
+      class="bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 px-5 rounded-xl shadow-lg shadow-green-200 transition-all transform hover:scale-[1.02] flex items-center gap-2 whitespace-nowrap text-xs"
+    >
+      <i class="fas fa-plus"></i> Nova Receita
+    </button>
+  </div>
+
+  <div id="modalReceita" class="modal-overlay">
+    <div class="modal-content border-l-4 border-green-500">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <i class="fas fa-plus-circle text-green-500"></i> Nova Receita
+        </h3>
+        <button
+          id="btnFecharModalReceita"
+          class="text-gray-400 hover:text-gray-600 transition-colors"
+        >
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <form id="receitaForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="md:col-span-2">
+          <label class="block mb-2 text-xs font-bold text-gray-700 uppercase"
+            >Descrição</label
+          >
+          <input
+            type="text"
+            id="recDesc"
+            required
+            class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-200 outline-none transition-all"
+            placeholder="Ex: Salário Mensal"
+          />
+        </div>
+
+        <div>
+          <label class="block mb-2 text-xs font-bold text-gray-700 uppercase"
+            >Valor (R$)</label
+          >
+          <input
+            type="number"
+            step="0.01"
+            id="recValor"
+            required
+            class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-200 outline-none transition-all"
+            placeholder="0,00"
+          />
+        </div>
+
+        <div>
+          <label class="block mb-2 text-xs font-bold text-gray-700 uppercase"
+            >Data</label
+          >
+          <input
+            type="date"
+            id="recData"
+            required
+            class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-200 outline-none transition-all"
+          />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block mb-2 text-xs font-bold text-gray-700 uppercase"
+            >Categoria</label
+          >
+          <select
+            id="recCat"
+            required
+            class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-200 outline-none transition-all"
+          >
+            <option value="salario">Salário</option>
+            <option value="freelance">Freelance/Extra</option>
+            <option value="honorarios">Honorários</option>
+            <option value="investimentos">Rendimentos</option>
+            <option value="presente">Presentes</option>
+            <option value="outros">Outros</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-2 flex items-end">
+          <button
+            type="submit"
+            class="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg shadow-green-200 transition-all transform hover:scale-[1.02]"
+          >
+            <i class="fas fa-save mr-2"></i> Registar Receita
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div
+    class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden"
+  >
+    <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+      <h3 class="font-bold text-gray-800">Histórico de Lançamentos</h3>
+      <span
+        class="text-xs font-bold text-green-600 bg-green-100 px-3 py-1 rounded-full"
+        >Total: <span id="totalReceitasListagem">R$ 0,00</span></span
+      >
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead>
+          <tr
+            class="bg-gray-50 text-[10px] uppercase font-black text-gray-500 tracking-widest"
+          >
+            <th class="px-6 py-4">Data</th>
+            <th class="px-6 py-4">Descrição</th>
+            <th class="px-6 py-4">Categoria</th>
+            <th class="px-6 py-4">Valor</th>
+            <th class="px-6 py-4 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="receitasTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>

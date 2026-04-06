@@ -1,0 +1,232 @@
+/* ============================================
+   PAGES/RECEITAS.CSS - Gestão de Entradas
+   ============================================ */
+
+/* 1. Botão de Nova Receita */
+#btnAbrirModalReceita {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
+  transition: all 0.2s ease;
+}
+
+#btnAbrirModalReceita:hover {
+  box-shadow: 0 6px 15px rgba(16, 185, 129, 0.3);
+  transform: translateY(-2px);
+}
+
+#btnAbrirModalReceita:active {
+  transform: translateY(0);
+}
+
+/* 2. Cartão de Resumo */
+.receitas-summary-card {
+  background-color: white;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  border-left: 4px solid #10b981;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .receitas-summary-card {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .receitas-summary-card h3 {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.9rem;
+  }
+
+  .receitas-summary-card span {
+    color: white !important;
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    font-size: 1.2rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 8px;
+  }
+}
+
+/* 3. Badges de Categorias */
+.badge-receita {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-block;
+  white-space: nowrap; /* Impede quebra de linha no badge */
+}
+
+.cat-salario {
+  background-color: #d1fae5;
+  color: #065f46;
+}
+.cat-freelance {
+  background-color: #dcfce7;
+  color: #166534;
+}
+.cat-honorarios {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+.cat-investimentos {
+  background-color: #f0fdf4;
+  color: #15803d;
+}
+.cat-presente {
+  background-color: #dcfce7;
+  color: #166534;
+}
+.cat-outros {
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+/* ============================================
+   TRANSFORMAÇÃO: TABELA PARA CARDS (MOBILE)
+   ============================================ */
+
+@media (max-width: 768px) {
+  /* 1. Reset TOTAL da Tabela - Força comportamento de bloco */
+  table,
+  thead,
+  tbody,
+  th,
+  td,
+  tr {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  /* 2. Esconde o Cabeçalho da Tabela */
+  thead tr {
+    position: absolute;
+    top: -9999px;
+    left: -9999px;
+  }
+
+  /* 3. Estiliza a LINHA (tr) como um CARD */
+  tbody tr {
+    position: relative;
+    margin-bottom: 1rem;
+    background: white;
+    padding: 1rem;
+    border-radius: 16px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    border: 1px solid #f1f5f9;
+
+    /* Configuração do Grid Interno do Card */
+    display: grid !important;
+    grid-template-columns: 1fr auto; /* Coluna da esq (Texto) e Dir (Valor) */
+    grid-template-areas:
+      'desc valor'
+      'cat  data'
+      'actions actions';
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  /* 4. Limpeza dos TDs (Células) */
+  tbody td {
+    border: none !important;
+    padding: 0 !important;
+    text-align: left;
+    height: auto !important;
+  }
+
+  /* --- Mapeamento dos Campos --- */
+
+  /* Descrição (Coluna 2) - Título do Card */
+  tbody td:nth-child(2) {
+    grid-area: desc;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #1f2937;
+    line-height: 1.2;
+  }
+
+  /* Valor (Coluna 4) - Destaque Topo Direita */
+  tbody td:nth-child(4) {
+    grid-area: valor;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #10b981;
+    text-align: right;
+  }
+
+  /* Categoria (Coluna 3) - Badge */
+  tbody td:nth-child(3) {
+    grid-area: cat;
+    align-self: start;
+  }
+
+  /* Data (Coluna 1) - Texto Cinza */
+  tbody td:nth-child(1) {
+    grid-area: data;
+    font-size: 0.75rem;
+    color: #9ca3af;
+    text-align: right;
+    font-weight: 600;
+  }
+
+  /* Ações (Última Coluna) - Rodapé do Card */
+  tbody td:last-child {
+    grid-area: actions;
+    margin-top: 0.5rem;
+    padding-top: 0.75rem !important;
+    border-top: 1px dashed #e2e8f0 !important;
+    display: flex !important;
+    justify-content: flex-end; /* Botões à direita */
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  /* Botões de Ação mais fáceis de clicar */
+  .btn-acao {
+    padding: 8px 12px !important;
+    border-radius: 8px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.9rem;
+  }
+}
+
+/* 5. Animação de Nova Receita */
+@keyframes highlightNewReceita {
+  0% {
+    background-color: rgba(16, 185, 129, 0.2);
+    transform: scale(0.98);
+  }
+  100% {
+    background-color: white;
+    transform: scale(1);
+  }
+}
+
+.new-receita-row {
+  animation: highlightNewReceita 1s ease-out forwards;
+}
+
+/* 6. Ajuste de Inputs no Modal */
+#modalReceita .modal-content {
+  border-top: 6px solid #10b981;
+}
+
+#receitaForm input:focus,
+#receitaForm select:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}

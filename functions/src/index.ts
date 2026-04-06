@@ -1,0 +1,147 @@
+import {
+  onDocumentCreated,
+  onDocumentDeleted,
+} from 'firebase-functions/v2/firestore';
+import { setGlobalOptions } from 'firebase-functions/v2';
+import * as admin from 'firebase-admin';
+import * as nodemailer from 'nodemailer';
+
+// Inicializa o Admin SDK
+admin.initializeApp();
+
+// Define a região padrão para todos os gatilhos da 2ª Geração (São Paulo)
+setGlobalOptions({ region: 'southamerica-east1' });
+
+// CONFIGURAÇÃO DO TRANSPORTE DE E-MAIL
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: 'marco.aurelio@eupsico.org.br',
+    pass: 'lmfj wttw jolc shsn', // Recomendado usar Secret Manager em produção
+  },
+});
+
+/**
+ * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
+ */
+export const enviarEmailConvite = onDocumentCreated(
+  'invites/{inviteId}',
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const convite = snap.data();
+    const inviteId = event.params.inviteId;
+
+    console.log(`📧 Enviando convite para: ${convite.toEmail}`);
+
+    const linkAceite = `https://financeiro.marcoteles.com.br/?invite=${inviteId}`;
+
+    const htmlEmail = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+            <div style="background-color: #2563EB; padding: 20px; text-align: center;">
+                <h1 style="color: white; margin: 0;">💰 Controle Financeiro</h1>
+            </div>
+            <div style="padding: 20px; background-color: #ffffff;">
+                <h2 style="color: #333;">Olá!</h2>
+                <p style="font-size: 16px; color: #555;">
+                    <strong>${convite.fromName}</strong> convidou você para fazer parte do núcleo familiar.
+                </p>
+                <div style="text-align: center; margin-top: 30px;">
+                    <a href="${linkAceite}" style="background-color: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                        Aceitar Convite
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const mailOptions = {
+      from: '"Controle Financeiro" <marco.aurelio@eupsico.org.br>',
+      to: convite.toEmail,
+      subject: `Convite de Família: ${convite.fromName} convidou você!`,
+      html: htmlEmail,
+    };
+
+    try {
+      await transporter.sendMail(mailOptions);
+      await snap.ref.update({
+        emailSent: true,
+        sentAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      console.log('✅ E-mail de convite enviado!');
+    } catch (error: any) {
+      console.error('❌ Erro convite:', error);
+      await snap.ref.update({ emailError: error.message });
+    }
+  }
+);
+
+/**
+ * FUNÇÃO 2: Notifica a família quando um usuário exclui sua conta
+ * Gatilho: Quando o documento na coleção 'users' é removido
+ */
+export const notificarExclusaoFamilia = onDocumentDeleted(
+  'users/{userId}',
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const userData = snap.data();
+    const familyMembers: string[] = userData.connectedMembers || [];
+    const userName = userData.name || 'Um membro da família';
+
+    // Se ele for o único membro, não há quem notificar
+    if (familyMembers.length <= 1) {
+      console.log('Usuário não possuía outros membros vinculados.');
+      return;
+    }
+
+    try {
+      // 1. Buscar os documentos de todos os membros restantes para pegar os e-mails
+      const memberIds = familyMembers.filter(
+        (uid) => uid !== event.params.userId
+      );
+      const membersPromises = memberIds.map((uid) =>
+        admin.firestore().collection('users').doc(uid).get()
+      );
+
+      const memberSnaps = await Promise.all(membersPromises);
+      const emails: string[] = memberSnaps
+        .map((s) => s.data()?.email)
+        .filter((email) => !!email); // Remove valores nulos ou indefinidos
+
+      if (emails.length === 0) {
+        console.log('Nenhum e-mail de familiar encontrado.');
+        return;
+      }
+
+      // 2. Montar o e-mail de aviso
+      const mailOptions = {
+        from: '"Finanças Pro" <marco.aurelio@eupsico.org.br>',
+        to: emails.join(', '), // Envia para todos os familiares
+        subject: 'Aviso: Alteração no Núcleo Familiar',
+        html: `
+          <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+            <h2 style="color: #ef4444;">Notificação de Exclusão de Conta</h2>
+            <p>Olá,</p>
+            <p>Informamos que <strong>${userName}</strong> excluiu permanentemente a sua conta e todos os dados vinculados.</p>
+            <p>Como resultado, este membro não faz mais parte do seu núcleo familiar no <strong>Controle Financeiro</strong>.</p>
+            <br>
+            <p style="font-size: 12px; color: #999;">Esta é uma mensagem automática de segurança.</p>
+          </div>
+        `,
+      };
+
+      await transporter.sendMail(mailOptions);
+      console.log(
+        `✅ Notificação de exclusão enviada para ${emails.length} familiares.`
+      );
+    } catch (error) {
+      console.error('❌ Erro ao notificar família sobre exclusão:', error);
+    }
+  }
+);
+
+// --- NOVAS EXPORTAÇÕES (Fase 3: Módulo Financeiro Backend) ---
+export * from './despesas';

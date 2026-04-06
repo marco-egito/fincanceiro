@@ -1,0 +1,763 @@
+@import "tailwindcss";
+
+
+/* ============================================
+   VARIÁVEIS GLOBAIS - DESIGN SYSTEM MELHORADO
+   ============================================ */
+
+:root {
+  --sidebar-width: 280px;
+  --sidebar-collapsed-width: 80px;
+  --header-height: 0px;
+
+  /* Cores Profissionais */
+  --primary-color: #3b82f6;
+  --primary-hover: #2563eb;
+  --success-color: #10b981;
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+}
+
+/* ============================================
+   RESET E BASE
+   ============================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+  background-color: var(--gray-100);
+  overflow-x: hidden;
+  color: var(--gray-800);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Customização da Barra de Rolagem */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--gray-100);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gray-300);
+  border-radius: 4px;
+  transition: background 150ms ease-in-out;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gray-400);
+}
+
+/* ============================================
+   COMPONENTES DE NAVEGAÇÃO MOBILE
+   ============================================ */
+
+.mobile-menu-trigger {
+  display: none;
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1100;
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  width: 45px;
+  height: 45px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mobile-menu-trigger:active {
+  transform: scale(0.9);
+}
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 950;
+  backdrop-filter: blur(2px);
+}
+
+.sidebar-overlay.visible {
+  display: block;
+}
+
+/* ============================================
+   HEADER (REMOVIDO / AJUSTADO)
+   ============================================ */
+
+/* [REACT-FIX] Removido: layout.css controla o header com display:flex.
+   O .app-header { display: none } do legado conflitava com o layout moderno.
+*/
+
+/* ============================================
+   SIDEBAR (MENU LATERAL)
+   ============================================ */
+
+/* [REACT-FIX] Sidebar vertical removida: layout.css controla a gaveta flutuante via #sidebar.
+   A regra .sidebar { position:fixed; left:0; width:280px; height:100vh } conflitava com
+   #sidebar { bottom:25px; left:50%; transform:translate(-50%) } do layout.css.
+*/
+
+/* [REACT-FIX] Sidebar collapsed states removidos: o sistema React não usa sidebar colapsável. */
+
+/* Logo e Toggle */
+.sidebar-header {
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 80px;
+}
+
+.menu-toggle {
+  background: var(--gray-100);
+  border: none;
+  color: var(--gray-700);
+  cursor: pointer;
+  padding: 0.6rem;
+  border-radius: 8px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-toggle:hover {
+  background: var(--primary-color);
+  color: white;
+}
+
+/* Links do Menu */
+.sidebar nav {
+  padding: 1rem;
+  flex: 1;
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--gray-600);
+  text-decoration: none;
+  border-radius: 10px;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.nav-btn:hover {
+  background-color: var(--gray-50);
+  color: var(--primary-color);
+}
+
+.nav-btn.active {
+  background: linear-gradient(
+    135deg,
+    var(--primary-color) 0%,
+    var(--primary-hover) 100%
+  );
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+}
+
+/* Área do Usuário e Logout na Base */
+.sidebar-footer {
+  padding: 1rem;
+  border-top: 1px solid var(--gray-100);
+  background: var(--gray-50);
+}
+
+.user-info-container {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  margin-bottom: 0.5rem;
+  color: var(--gray-800);
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  background: var(--primary-color);
+  color: white;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* ============================================
+   CONTEÚDO PRINCIPAL
+   ============================================ */
+
+/* [REACT-FIX] .main-content sidebar layout removido: layout.css define
+   .main-content { width:100%; max-width:1200px; margin:0 auto } para a gaveta flutuante.
+   As regras de margin-left:280px e width:calc(100%-280px) conflitavam com o layout centralizado.
+   Media queries de sidebar mobile também removidas pois layout.css controla isso.
+*/
+
+.page-content {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ============================================
+   MODAIS E POPUPS
+   ============================================ */
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-in-out;
+  padding: 1rem;
+}
+
+.modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-content {
+  background-color: white;
+  width: 100%;
+  max-width: 800px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  transform: scale(0.95);
+  transition: transform 0.2s ease-in-out;
+}
+
+@media (max-width: 640px) {
+  .modal-content {
+    max-width: 95%;
+    padding: 1rem;
+  }
+}
+
+.modal-overlay.open .modal-content {
+  transform: scale(1);
+}
+
+/* ATUALIZAÇÃO: Container de Filtros Horizontal */
+.filter-container {
+  width: auto;
+  max-width: 100%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  background-color: white;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  border: 1px solid #f3f4f6;
+  overflow-x: auto;
+}
+
+.filter-container select {
+  width: auto !important;
+  min-width: fit-content;
+  flex-shrink: 0;
+  padding-right: 2.5rem;
+}
+
+.filter-container::-webkit-scrollbar {
+  height: 4px;
+}
+.filter-container::-webkit-scrollbar-thumb {
+  background-color: var(--gray-300);
+  border-radius: 4px;
+}
+
+/* ============================================
+   TABS - INVESTIMENTOS
+   ============================================ */
+
+.tabs-container {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+  border-bottom: 2px solid var(--gray-200);
+  padding-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .tabs-container {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 5px;
+  }
+  .btn-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.btn-tab {
+  padding: 0.75rem 1.5rem;
+  border: 2px solid transparent;
+  background: linear-gradient(135deg, #f8f9fa 0%, #f1f3f5 100%);
+  color: var(--gray-600);
+  cursor: pointer;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.btn-tab:hover {
+  background: linear-gradient(135deg, #f0f4f8 0%, #e8ecf0 100%);
+  color: var(--primary-color);
+  transform: translateY(-2px);
+}
+
+.btn-tab.active {
+  background: linear-gradient(135deg, #28a745 0%, #229e3b 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.tab-content {
+  display: none;
+  animation: fadeIn 0.4s ease-in-out;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+/* ============================================
+   FORMULÁRIOS
+   ============================================ */
+
+/* [REACT-FIX] Global form styles removidos: adicionavam borda, padding e sombra
+   a TODOS os <form> do React (Login, TransactionModal, Configurações, etc.),
+   causando "caixa dentro de caixa" quando combinados com classes Tailwind inline.
+   Os componentes React definem seus próprios estilos via className.
+*/
+
+.form-group {
+  margin-bottom: 1.5rem;
+}
+
+/* [REACT-FIX] Global label styles removidos: forçavam uppercase e letter-spacing
+   em TODOS os <label> do React, conflitando com classes Tailwind inline.
+*/
+
+/* [REACT-FIX] Global input/select/textarea styles removidos: adicionavam
+   border:1.5px solid, border-radius:6px, padding a TODOS os campos,
+   conflitando com rounded-xl, rounded-2xl e outros Tailwind dos componentes React.
+*/
+
+/* ============================================
+   BOTÕES
+   ============================================ */
+
+/* [REACT-FIX] Global button styles removidos: forçavam fundo azul gradiente,
+   text-transform:uppercase, min-height:40px e box-shadow em TODOS os <button>.
+   Isso sobrescrevia tabs, ações, logout, filtros — tudo ficava azul/uppercase.
+   Os componentes React definem estilos por botão via className Tailwind.
+*/
+
+/* ============================================
+   BTN-PRIMARY - CORREÇÃO PARA NÃO OCUPAR GRID
+   ============================================ */
+
+.btn-primary {
+  padding: 0.35rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 150ms ease-in-out;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 28px;
+  max-width: fit-content;
+  width: auto;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12);
+  white-space: nowrap;
+  grid-column: auto !important;
+  justify-self: start;
+  align-self: end;
+  margin-bottom: 1.5rem;
+}
+
+.btn-primary:hover {
+  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.2);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Força o botão submit também ficar compacto */
+#form-investimento input[type='submit'],
+#form-evento input[type='submit'],
+#form-venda-resgate input[type='submit'] {
+  padding: 0.35rem 0.75rem;
+  min-height: 28px;
+  font-size: 0.8rem;
+  width: auto;
+}
+
+/* ============================================
+   TABELAS
+   ============================================ */
+
+/* [REACT-FIX] Global table/thead/th/td styles removidos: forçavam cabeçalho PRETO
+   (background: #343a40), alternância zebra em linhas, e sombras em TODAS as tabelas.
+   Os componentes React (Despesas, Receitas, Investimentos) usam bg-slate-50, divide-y,
+   e outros Tailwind para seus próprios estilos de tabela.
+*/
+
+#table-carteira tbody tr:hover {
+  background-color: #f1f8f5;
+}
+
+/* ============================================
+   CARDS E CONTAINERS
+   ============================================ */
+
+.card {
+  background: white;
+  border: 1px solid var(--gray-200);
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: all 250ms ease-in-out;
+  margin-bottom: 1.5rem;
+}
+
+.card:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  border-color: var(--primary-color);
+  transform: translateY(-2px);
+}
+
+.card h3 {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gray-800);
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid var(--gray-200);
+  padding-bottom: 1rem;
+}
+
+/* ============================================
+   BADGES
+   ============================================ */
+
+.ticker-badge {
+  background: linear-gradient(135deg, #f0f4f8 0%, #e8ecf0 100%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: bold;
+  color: var(--primary-color);
+  font-size: 0.85rem;
+  border: 1px solid var(--gray-300);
+}
+
+.valor-positivo {
+  color: var(--success-color);
+  font-weight: 600;
+}
+
+.valor-negativo {
+  color: #dc3545;
+  font-weight: 600;
+}
+
+/* ============================================
+   TABELAS RESPONSIVAS - MODELO GRADE ADAPTATIVA (MOBILE)
+   ============================================ */
+
+@media (max-width: 768px) {
+  .table-responsive {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .table-responsive table, 
+  .table-responsive thead, 
+  .table-responsive tbody, 
+  .table-responsive th, 
+  .table-responsive td, 
+  .table-responsive tr {
+    display: block;
+    width: 100%;
+  }
+
+  .table-responsive thead {
+    display: none; /* Esconde cabeçalho na grade adaptativa */
+  }
+
+  .table-responsive tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr; /* Duas colunas para dados */
+    gap: 0.5rem 1rem;
+    background: white;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--gray-200);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  }
+
+  .table-responsive td {
+    border: none;
+    padding: 0.25rem 0 !important;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: auto;
+  }
+
+  /* Destaque para a primeira célula (Nome/Descrição/Ativo) */
+  .table-responsive td:first-child {
+    grid-column: span 2;
+    border-bottom: 1px solid var(--gray-100);
+    padding-bottom: 0.5rem !important;
+    margin-bottom: 0.25rem;
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: var(--primary-color);
+  }
+
+  /* Célula de Ações (geralmente a última) */
+  .table-responsive td:last-child {
+    grid-column: span 2;
+    border-top: 1px solid var(--gray-100);
+    padding-top: 0.5rem !important;
+    margin-top: 0.25rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+}
+
+@media (max-width: 500px) {
+  table {
+    font-size: 0.85rem;
+  }
+}
+
+/* ============================================
+   SELECTS CUSTOMIZADOS
+   ============================================ */
+
+#inv-tipo,
+#evt-nome-ativo,
+#vda-categoria-ativo,
+#evt-rendimento-tipo,
+#vda-nome-ativo {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background: white;
+  color: #1f2937;
+  transition: all 150ms ease-in-out;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234b5563' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.5rem;
+  cursor: pointer;
+}
+
+#inv-tipo:hover,
+#evt-nome-ativo:hover,
+#vda-categoria-ativo:hover,
+#evt-rendimento-tipo:hover,
+#vda-nome-ativo:hover {
+  border-color: #3b82f6;
+  background-color: #f9fafb;
+}
+
+#inv-tipo:focus,
+#evt-nome-ativo:focus,
+#vda-categoria-ativo:focus,
+#evt-rendimento-tipo:focus,
+#vda-nome-ativo:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  background-color: #f9fafb;
+}
+
+#inv-tipo:disabled,
+#evt-nome-ativo:disabled,
+#vda-categoria-ativo:disabled,
+#evt-rendimento-tipo:disabled,
+#vda-nome-ativo:disabled {
+  background-color: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+#inv-tipo option,
+#evt-nome-ativo option,
+#vda-categoria-ativo option,
+#evt-rendimento-tipo option,
+#vda-nome-ativo option {
+  color: #1f2937;
+  background-color: white;
+}
+
+/* ============================================
+   ESPAÇAMENTOS E UTILITÁRIOS
+   ============================================ */
+
+.mt-20 {
+  margin-top: 20px;
+}
+
+.mb-20 {
+  margin-bottom: 20px;
+}
+
+.hidden {
+  display: none;
+}
+
+.tab-content.hidden {
+  display: none;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.opacity-50 {
+  opacity: 0.5;
+}
+
+/* [REACT-FIX] Corrigido: overflow:hidden bloqueava scroll de TODA a página.
+   layout.css define padding-top:70px para o header, mas este overflow:hidden cortava
+   qualquer conteúdo abaixo da viewport. Agora permite scroll vertical.
+*/
+#app-container {
+  height: 100vh;
+  overflow-y: auto;
+}
+
+/* ============================================
+   ANIMAÇÕES
+   ============================================ */
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#notificationToast {
+  animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}

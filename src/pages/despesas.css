@@ -1,0 +1,145 @@
+/* ============================================
+   PAGES/DESPESAS.CSS - Gestão de Saídas
+   ============================================ */
+
+/* 1. Botão de Nova Despesa (Vermelho - Alerta) */
+#btnAbrirModalDespesa {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+  transition: all 0.2s ease;
+  color: white;
+}
+
+#btnAbrirModalDespesa:hover {
+  box-shadow: 0 6px 15px rgba(239, 68, 68, 0.3);
+  transform: translateY(-2px);
+}
+
+#btnAbrirModalDespesa:active {
+  transform: translateY(0);
+}
+
+/* 2. Cartão de Resumo de Despesas */
+.despesas-summary-card {
+  background-color: white;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  border-left: 4px solid #ef4444;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .despesas-summary-card {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: white;
+    border: none;
+    box-shadow: 0 8px 20px rgba(239, 68, 68, 0.25);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .despesas-summary-card h3 {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.9rem;
+  }
+
+  .despesas-summary-card span {
+    color: white !important;
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    font-size: 1.2rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 8px;
+  }
+}
+
+/* 3. Badges de Categorias de Despesas */
+.badge-despesa {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Cores específicas para categorias de gastos */
+.cat-moradia {
+  background-color: #fee2e2;
+  color: #991b1b;
+} /* Vermelho Claro */
+.cat-alimentacao {
+  background-color: #ffedd5;
+  color: #9a3412;
+} /* Laranja */
+.cat-transporte {
+  background-color: #e0f2fe;
+  color: #075985;
+} /* Azul */
+.cat-saude {
+  background-color: #fce7f3;
+  color: #9d174d;
+} /* Rosa */
+.cat-educacao {
+  background-color: #fef3c7;
+  color: #92400e;
+} /* Amarelo */
+.cat-lazer {
+  background-color: #f3e8ff;
+  color: #6b21a8;
+} /* Roxo */
+.cat-outros {
+  background-color: #f3f4f6;
+  color: #374151;
+} /* Cinza */
+
+/* ============================================
+   AJUSTES ESPECÍFICOS DO CARD MOBILE
+   (A estrutura base já está no mobile.css)
+   ============================================ */
+
+@media (max-width: 768px) {
+  /* Força a cor VERMELHA no valor da despesa dentro do Card */
+  #despesasTableBody tr td:nth-child(4) {
+    color: #ef4444 !important; /* Vermelho Perigo */
+  }
+
+  /* Borda esquerda vermelha para identificar visualmente como despesa */
+  #despesasTableBody tr {
+    border-left: 4px solid #ef4444;
+  }
+}
+
+/* 5. Animação de Nova Despesa */
+@keyframes highlightNewDespesa {
+  0% {
+    background-color: rgba(239, 68, 68, 0.1);
+    transform: scale(0.98);
+  }
+  100% {
+    background-color: white;
+    transform: scale(1);
+  }
+}
+
+.new-despesa-row {
+  animation: highlightNewDespesa 1s ease-out forwards;
+}
+
+/* 6. Ajuste de Inputs no Modal */
+#modalDespesa .modal-content {
+  border-top: 6px solid #ef4444;
+}
+
+#despesaForm input:focus,
+#despesaForm select:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+}
