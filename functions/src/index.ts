@@ -145,3 +145,4 @@ export const notificarExclusaoFamilia = onDocumentDeleted(
 
 // --- NOVAS EXPORTAÇÕES (Fase 3: Módulo Financeiro Backend) ---
 export * from './despesas';
+export * from './family';

@@ -24,6 +24,7 @@ import {
   deleteField,
 } from 'firebase/firestore';
 import { db, auth } from './init-firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Cartao, UserProfile, CotacaoCache } from '../types';
 
 function gerarCorDinamica(): string {
@@ -53,67 +54,10 @@ const firestoreAPI = {
     role: string,
     permissoes?: any
   ): Promise<string> {
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error('Auth required');
-    const uid = currentUser.uid;
-    const name = currentUser.displayName || 'Alguém';
-
-    const safePermissoes = permissoes || {
-      receitas: true,
-      despesas: true,
-      investimentos: true,
-    };
-
-    const usersRef = collection(db, 'users');
-    const q = query(usersRef, where('email', '==', email));
-    const snapshot = await getDocs(q);
-
-    if (snapshot.empty) {
-      const qInvite = query(
-        collection(db, 'invites'),
-        where('toEmail', '==', email),
-        where('fromUid', '==', uid)
-      );
-      const snapInvite = await getDocs(qInvite);
-      if (!snapInvite.empty) throw new Error('Convite já enviado.');
-
-      await addDoc(collection(db, 'invites'), {
-        toEmail: email,
-        fromUid: uid,
-        fromName: name,
-        role: role,
-        permissions: safePermissoes,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-        emailSent: false,
-      });
-
-      await updateDoc(doc(db, 'users', uid), {
-        pendingInvites: arrayUnion({
-          email,
-          role,
-          date: new Date().toISOString(),
-        }),
-      });
-      return 'pending';
-    }
-
-    const usuarioConvidado = snapshot.docs[0];
-    const uidConvidado = usuarioConvidado.id;
-    if (uidConvidado === uid) throw new Error('Auto-convite inválido.');
-
-    await updateDoc(doc(db, 'users', uid), {
-      connectedMembers: arrayUnion(uidConvidado),
-      [`familyRoles.${uidConvidado}`]: role,
-      [`familyPermissions.${uidConvidado}`]: safePermissoes,
-    });
-
-    await updateDoc(doc(db, 'users', uidConvidado), {
-      connectedMembers: arrayUnion(uid),
-      [`familyRoles.${uid}`]: 'Familiar',
-    });
-
-    return 'linked';
+    const functions = getFunctions();
+    const enviarConvite = httpsCallable(functions, 'enviarConviteFamilia');
+    const result = await enviarConvite({ email, role, permissoes });
+    return (result.data as any).status;
   },
 
   async updateSharingPermissions(
@@ -135,94 +79,19 @@ const firestoreAPI = {
     inviterName?: string;
     inviterUid?: string;
   }> {
-    const q = query(
-      collection(db, 'invites'),
-      where('toEmail', '==', userEmail)
-    );
-    const snapshot = await getDocs(q);
-
-    if (snapshot.empty) return { accepted: false };
-
-    const batch = writeBatch(db);
-    let lastInviteData: any = {};
-
-    snapshot.docs.forEach((d) => {
-      const invite = d.data();
-      lastInviteData = invite;
-
-      const invitePerms = invite.permissions || {
-        receitas: true,
-        despesas: true,
-        investimentos: true,
-      };
-
-      const ownerRef = doc(db, 'users', invite.fromUid);
-      batch.update(ownerRef, {
-        connectedMembers: arrayUnion(userUid),
-        [`familyRoles.${userUid}`]: invite.role,
-        [`familyPermissions.${userUid}`]: invitePerms,
-      });
-
-      const newUserRef = doc(db, 'users', userUid);
-      batch.update(newUserRef, {
-        connectedMembers: arrayUnion(invite.fromUid),
-        [`familyRoles.${invite.fromUid}`]: 'Familiar',
-      });
-
-      batch.delete(d.ref);
-    });
-
-    await batch.commit();
-
-    return {
-      accepted: true,
-      inviterName: lastInviteData.fromName,
-      inviterUid: lastInviteData.fromUid,
-    };
+    const functions = getFunctions();
+    const aceitarConvite = httpsCallable(functions, 'aceitarConviteFamilia');
+    const result = await aceitarConvite();
+    return result.data as any;
   },
 
   async removerMembroFamilia(
     uidMembro: string,
     isPending: boolean = false
   ): Promise<void> {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-
-    if (isPending || uidMembro.includes('@')) {
-      const userDoc = await getDoc(doc(db, 'users', uid));
-      const pendentes = userDoc.data()?.pendingInvites || [];
-      const novosPendentes = pendentes.filter(
-        (p: any) => p.email !== uidMembro
-      );
-      await updateDoc(doc(db, 'users', uid), {
-        pendingInvites: novosPendentes,
-      });
-
-      const q = query(
-        collection(db, 'invites'),
-        where('toEmail', '==', uidMembro),
-        where('fromUid', '==', uid)
-      );
-      const snaps = await getDocs(q);
-      snaps.forEach(async (d) => await deleteDoc(d.ref));
-      return;
-    }
-
-    await updateDoc(doc(db, 'users', uid), {
-      connectedMembers: arrayRemove(uidMembro),
-      [`familyRoles.${uidMembro}`]: deleteField(),
-      [`familyPermissions.${uidMembro}`]: deleteField(),
-    });
-
-    try {
-      await updateDoc(doc(db, 'users', uidMembro), {
-        connectedMembers: arrayRemove(uid),
-        [`familyRoles.${uid}`]: deleteField(),
-        [`familyPermissions.${uid}`]: deleteField(),
-      });
-    } catch (e) {
-      console.warn('Reverso falhou', e);
-    }
+    const functions = getFunctions();
+    const removerMembro = httpsCallable(functions, 'removerMembroFamilia');
+    await removerMembro({ uidMembro, isPending });
   },
 
   async getConnectedMembersDetails(): Promise<any[]> {
