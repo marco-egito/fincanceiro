@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Configuracoes } from './pages/Configuracoes';
+import { ConfiguracoesMain } from './pages/admin/ConfiguracoesMain';
 import MainLayout from './layout/MainLayout';
 import { Despesas } from './pages/Despesas';
 import { Receitas } from './pages/Receitas';
@@ -26,8 +27,8 @@ const App = () => {
           
           <Route element={<PrivateRoute><MainLayout /></PrivateRoute>}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/admin" element={<Configuracoes />} />
-            <Route path="/admin/categorias" element={<Navigate to="/admin" replace />} />
+            <Route path="/admin" element={<ConfiguracoesMain />} />
+            <Route path="/configuracoes" element={<Configuracoes />} />
             <Route path="/despesas" element={<Despesas />} />
             <Route path="/receitas" element={<Receitas />} />
             <Route path="/cartoes" element={<Cartoes />} />

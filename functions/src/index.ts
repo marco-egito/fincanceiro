@@ -24,7 +24,7 @@ const transporter = nodemailer.createTransport({
 /**
  * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
  */
-export const enviarEmailConvite = onDocumentCreated(
+export const enviarEmailConviteApp = onDocumentCreated(
   'invites/{inviteId}',
   async (event) => {
     const snap = event.data;

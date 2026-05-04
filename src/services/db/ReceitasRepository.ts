@@ -1,4 +1,4 @@
-import { collection, doc, query, where, orderBy, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, orderBy, onSnapshot, writeBatch, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export interface Receita {
@@ -62,7 +62,6 @@ export class ReceitasRepository {
   }
 
   async deleteReceita(id: string) {
-     const { deleteDoc } = await import('firebase/firestore');
      const docRef = doc(db, 'receitas', id);
      await deleteDoc(docRef);
   }

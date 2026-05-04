@@ -85,7 +85,7 @@ export const DashboardFilters = ({ onFilterChange }: DashboardFiltersProps) => {
       <select 
         value={selectedMonth}
         onChange={(e) => setSelectedMonth(e.target.value)}
-        className="bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm"
+        className="w-full md:w-auto max-w-full truncate bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm"
       >
         {months.map(m => (
           <option key={m.val} value={m.val}>{m.label}</option>
@@ -96,7 +96,7 @@ export const DashboardFilters = ({ onFilterChange }: DashboardFiltersProps) => {
       <select 
         value={selectedYear}
         onChange={(e) => setSelectedYear(e.target.value)}
-        className="bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm"
+        className="w-full md:w-auto max-w-full truncate bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm"
       >
         {availableYears.map(y => (
           <option key={y} value={y}>{y}</option>
@@ -108,7 +108,7 @@ export const DashboardFilters = ({ onFilterChange }: DashboardFiltersProps) => {
         value={selectedUserMode}
         onChange={(e) => setSelectedUserMode(e.target.value)}
         disabled={loadingMembers}
-        className="bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm disabled:opacity-50"
+        className="w-full md:w-auto max-w-full truncate bg-white/80 backdrop-blur-md border border-slate-200 text-slate-600 font-bold px-4 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer text-sm shadow-sm disabled:opacity-50"
       >
         {loadingMembers ? (
           <option>Carregando membros...</option>

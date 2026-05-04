@@ -9,7 +9,9 @@ export interface Cartao {
   limite: number;
   finalBandeira?: string;
   vencimento: number;
+  diaVencimento?: number;
   fechamento: number;
+  diaFechamento?: number;
   cor?: string;
 }
 
@@ -33,7 +35,15 @@ export class CartoesRepository {
     );
 
     return onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Cartao);
+      const data = snapshot.docs.map((doc) => {
+        const d = doc.data();
+        return {
+          id: doc.id,
+          ...d,
+          fechamento: d.fechamento || d.diaFechamento || 1,
+          vencimento: d.vencimento || d.diaVencimento || 1,
+        } as Cartao;
+      });
       callback(data);
     });
   }

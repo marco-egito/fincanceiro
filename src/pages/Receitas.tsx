@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { TransactionModal } from '../components/TransactionModal';
 import { TableSkeleton } from '../components/Skeletons';
 import { ReceitasRepository, Receita } from '../services/db/ReceitasRepository';
@@ -13,6 +14,7 @@ export const Receitas = () => {
   const [receitas, setReceitas] = useState<Receita[]>([]);
   const [categorias, setCategorias] = useState<Record<string, CategoriaConfig>>({});
   const [filters, setFilters] = useState<FilterState | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
   
   useEffect(() => {
     if (!currentUser || !filters) return;
@@ -58,41 +60,51 @@ export const Receitas = () => {
     };
   }, [currentUser, filters]);
 
-  const receitasFiltradas = receitas;
+  const receitasFiltradas = receitas.filter(r => {
+    if (!searchTerm) return true;
+    return r.descricao.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
       <TransactionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} type="receita" />
 
-      {/* HEADER DA TELA */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-black text-slate-800 tracking-tight">Gestão de Receitas</h1>
-          <p className="text-slate-500 font-medium mt-1">Controle o que entra e projete o seu fluxo de caixa mensal.</p>
+      {/* FILTROS INJETADOS NO CABEÇALHO GLOBAL (somente mês/ano/família) */}
+      {document.getElementById('header-filters-portal') && createPortal(
+        <div className="bg-white/15 border border-white/10 p-2 sm:p-2.5 rounded-[20px] shadow-sm w-full md:w-auto">
+          <DashboardFilters onFilterChange={setFilters} />
+        </div>,
+        document.getElementById('header-filters-portal')!
+      )}
+
+      {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
+      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div id="tour-receitas-barra" className="flex-1 relative w-full md:w-auto">
+           <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+           <input 
+              type="text" 
+              placeholder="Buscar por Salário, Freelance, Aluguel..." 
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all"
+           />
         </div>
-        
         <button 
+          id="tour-receitas-nova"
           onClick={() => setIsModalOpen(true)}
-          className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 py-3 rounded-xl shadow-lg shadow-emerald-500/30 transition-all flex items-center gap-2"
+          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 whitespace-nowrap text-sm w-full md:w-auto"
         >
           <i className="fa-solid fa-plus"></i>
           Nova Receita
         </button>
       </div>
 
-      {/* BARRA DE FERRAMENTAS E FILTROS */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-end">
-        <div className="w-full md:w-auto">
-          <DashboardFilters onFilterChange={setFilters} />
-        </div>
-      </div>
-
       {/* TABELA DE DADOS */}
       {loading ? (
         <TableSkeleton rows={6} />
       ) : (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-          <div className="overflow-x-auto">
+        <div id="tour-receitas-tabela" className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+          <div className="overflow-x-auto table-responsive">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -105,9 +117,9 @@ export const Receitas = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 text-sm">
-                {receitasFiltradas.length > 0 ? (
+                {receitasFiltradas.length > 0 && (
                   receitasFiltradas.map((receita) => (
-                    <tr key={receita.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <tr key={receita.id} className="hover:bg-slate-50/80 transition-colors group hidden md:table-row">
                       <td className="p-4 px-6">
                         <div className="font-bold text-slate-800">{receita.descricao}</div>
                         <div className="text-xs text-slate-400 font-medium">{new Date(receita.data + 'T12:00:00').toLocaleDateString('pt-BR')}</div>
@@ -121,7 +133,7 @@ export const Receitas = () => {
                       <td className="p-4">
                         <div className="font-bold text-slate-700">{receita.nomeConta || receita.conta || '-'}</div>
                       </td>
-                      <td className="p-4 font-black tracking-tight text-slate-800 flex items-center justify-end">
+                      <td className="p-4 font-black tracking-tight text-slate-800 text-right">
                         <span className="text-emerald-500 mr-1">+</span>
                         R$ {Number(receita.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
@@ -156,15 +168,85 @@ export const Receitas = () => {
                       </td>
                     </tr>
                   ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="p-12 text-center text-slate-400 font-bold">
-                      Nenhuma receita foi listada nesta referência.
-                    </td>
-                  </tr>
                 )}
               </tbody>
             </table>
+
+            {/* MOBILE CARD LIST */}
+            <div className="md:hidden flex flex-col pt-2">
+              {receitasFiltradas.length > 0 && receitasFiltradas.map((receita) => (
+                <div key={`mobile-${receita.id}`} className="p-4 border-b border-slate-100 hover:bg-slate-50 transition-colors flex flex-col gap-3">
+                   <div className="flex justify-between items-start">
+                     <div className="flex items-center gap-3">
+                       <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center shrink-0">
+                         <i className={`fa-solid ${categorias[receita.categoriaId || receita.categoria || '']?.icone || 'fa-tag'}`}></i>
+                       </div>
+                       <div>
+                         <h4 className="font-bold text-slate-800 leading-tight">{receita.descricao}</h4>
+                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{categorias[receita.categoriaId || receita.categoria || '']?.nome || 'Sem Categoria'}</span>
+                       </div>
+                     </div>
+                     <div className="text-right">
+                       <div className="font-black text-emerald-600">
+                         +R$ {Number(receita.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                       </div>
+                     </div>
+                   </div>
+                   <div className="flex justify-between items-center bg-slate-50 rounded-xl p-2.5 px-3">
+                      <div className="flex flex-col">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Data</span>
+                        <span className="text-xs font-bold text-slate-600">{new Date(receita.data + 'T12:00:00').toLocaleDateString('pt-BR', {day:'numeric', month:'short'})}</span>
+                      </div>
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Conta</span>
+                        <span className="text-xs font-black text-slate-600 truncate max-w-[80px]">{receita.nomeConta || receita.conta || '-'}</span>
+                      </div>
+                      <div className="flex flex-col items-end">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Situação</span>
+                        {receita.recebido ? (
+                          <span className="text-xs font-black text-emerald-500"><i className="fa-solid fa-check-double"></i> Recebido</span>
+                        ) : (
+                          <span className="text-xs font-black text-amber-500"><i className="fa-solid fa-clock"></i> Previsto</span>
+                        )}
+                      </div>
+                   </div>
+                   <div className="flex justify-end gap-2 mt-1">
+                      <button className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs"><i className="fa-solid fa-pen mr-1"></i> Editar</button>
+                      <button onClick={async () => {
+                         if(window.confirm('Excluir esta receita?')) {
+                            const repo = new ReceitasRepository(currentUser!.uid);
+                            await repo.deleteReceita(receita.id!);
+                         }
+                      }} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
+                   </div>
+                </div>
+              ))}
+            </div>
+
+            {/* EMPTY STATE AMIGÁVEL PARA LEIGOS */}
+            {receitasFiltradas.length === 0 && (
+              <div className="p-10 md:p-16 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in-95 duration-300">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 mb-6 bg-emerald-50 rounded-full flex items-center justify-center border-4 border-white shadow-xl shadow-emerald-100">
+                  <i className="fa-solid fa-hand-holding-dollar text-4xl sm:text-5xl text-emerald-400"></i>
+                </div>
+                {searchTerm ? (
+                  <>
+                    <h3 className="text-xl font-black text-slate-800 mb-2">Sem resultados</h3>
+                    <p className="text-sm text-slate-500 max-w-sm">Nenhum ganho encontrado com "{searchTerm}". Tente novamente.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-3 tracking-tight">E o salário ó... 💸</h3>
+                    <p className="text-sm font-medium text-slate-500 max-w-sm mb-6 leading-relaxed">
+                      Parece que você ainda não anotou nenhuma entrada. Registre seu salário ou ganho extra agora mesmo!
+                    </p>
+                    <button onClick={() => setIsModalOpen(true)} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-emerald-200 transition-all hover:scale-105 flex items-center gap-2">
+                       <i className="fa-solid fa-plus text-lg"></i> Adicionar meu primeiro ganho
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           
           <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">

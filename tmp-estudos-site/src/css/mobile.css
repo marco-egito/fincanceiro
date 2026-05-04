@@ -1,0 +1,21 @@
+/* ============================================
+   MOBILE.CSS - Ajustes de Conteúdo para Celular
+   (Menu e Layout Global estão no layout.css)
+   ============================================ */
+
+/* [REACT-FIX] Regras de transformação tabela→card mobile foram escopadas
+   para IDs legados (#receitasTableBody, #despesasTableBody, #investimentosTableBody).
+   As tabelas React usam classes Tailwind (overflow-x-auto, divide-y, etc.)
+   e não devem ser afetadas por display:block !important.
+   
+   As regras originais aplicavam a TODAS as <table> com !important,
+   destruindo os layouts de tabela dos componentes React no mobile.
+*/
+
+@media (max-width: 768px) {
+  /* Ajuste de Padding do Container para não cortar o último card */
+  .main-content {
+    padding-bottom: 120px !important;
+  }
+}
+

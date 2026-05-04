@@ -1,42 +1,55 @@
 @import "tailwindcss";
 
-
 /* ============================================
    VARIÁVEIS GLOBAIS - DESIGN SYSTEM MELHORADO
+   Definidas via @theme para integrar com Tailwind v4
    ============================================ */
+
+@theme {
+  --color-primary: #2A3B4E;
+  --color-primary-hover: #53647A;
+  --color-success: #698476;
+  --color-brand-light: #D1CCC5;
+  --color-brand-dark: #3F4D46;
+}
 
 :root {
   --sidebar-width: 280px;
   --sidebar-collapsed-width: 80px;
   --header-height: 0px;
 
-  /* Cores Profissionais */
-  --primary-color: #3b82f6;
-  --primary-hover: #2563eb;
-  --success-color: #10b981;
-  --gray-50: #f9fafb;
-  --gray-100: #f3f4f6;
-  --gray-200: #e5e7eb;
-  --gray-300: #d1d5db;
-  --gray-400: #9ca3af;
-  --gray-600: #4b5563;
-  --gray-700: #374151;
-  --gray-800: #1f2937;
+  /* Cores Profissionais - Identidade Visual */
+  --primary-color: #2A3B4E;
+  --primary-hover: #53647A;
+  --success-color: #698476;
+  --brand-green-dark: #3F4D46;
+  --brand-light: #D1CCC5;
+  /* Grays puxados para o tom Stone compatível com a marca bege/verde */
+  --gray-50: #fafaf9;
+  --gray-100: #f5f5f4;
+  --gray-200: #e7e5e4;
+  --gray-300: #d6d3d1;
+  --gray-400: #a8a29e;
+  --gray-600: #57534e;
+  --gray-700: #44403c;
+  --gray-800: #292524;
 }
 
 /* ============================================
    RESET E BASE
    ============================================ */
 
+/* [REACT-FIX] * { margin:0; padding:0 } removido — Tailwind v4 preflight
+   já faz o reset adequado. O reset duplo sobrescrevia classes como px-4, py-3
+   em inputs, causando a compressão dos formulários.
+*/
 * {
-  margin: 0;
-  padding: 0;
   box-sizing: border-box;
 }
 
 body {
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    'Outfit', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, sans-serif;
   background-color: var(--gray-100);
   overflow-x: hidden;
@@ -68,29 +81,10 @@ body {
    COMPONENTES DE NAVEGAÇÃO MOBILE
    ============================================ */
 
-.mobile-menu-trigger {
-  display: none;
-  position: fixed;
-  top: 1rem;
-  left: 1rem;
-  z-index: 1100;
-  background: var(--primary-color);
-  color: white;
-  border: none;
-  width: 45px;
-  height: 45px;
-  border-radius: 10px;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.mobile-menu-trigger:active {
-  transform: scale(0.9);
-}
+/* [REACT-FIX] .mobile-menu-trigger legado removido: posicionava o FAB no top:1rem, left:1rem
+   com display:none. O sistema React usa #mobileMenuBtn definido em layout.css,
+   que posiciona corretamente em bottom:30px, right:25px como botão flutuante.
+*/
 
 .sidebar-overlay {
   display: none;
@@ -166,34 +160,31 @@ body {
   gap: 1rem;
   width: 100%;
   padding: 0.75rem 1rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
   color: var(--gray-600);
   text-decoration: none;
-  border-radius: 10px;
+  border-radius: 8px;
   transition: all 0.2s;
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 500;
   text-align: left;
   white-space: nowrap;
+  font-family: 'Montserrat', sans-serif;
 }
 
 .nav-btn:hover {
-  background-color: var(--gray-50);
+  background-color: rgba(42, 59, 78, 0.05); /* Soft primary */
   color: var(--primary-color);
 }
 
 .nav-btn.active {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color) 0%,
-    var(--primary-hover) 100%
-  );
-  color: white;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+  background: rgba(42, 59, 78, 0.08);
+  color: var(--primary-color);
+  font-weight: 700;
+  box-shadow: none;
 }
 
 /* Área do Usuário e Logout na Base */
@@ -332,10 +323,10 @@ body {
 
 .tabs-container {
   display: flex;
-  gap: 10px;
+  gap: 20px;
   margin-bottom: 25px;
-  border-bottom: 2px solid var(--gray-200);
-  padding-bottom: 10px;
+  border-bottom: 1px solid var(--gray-200);
+  padding-bottom: 0;
   flex-wrap: wrap;
 }
 
@@ -344,7 +335,8 @@ body {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 5px;
+    padding-bottom: 0;
+    gap: 15px;
   }
   .btn-tab {
     white-space: nowrap;
@@ -353,29 +345,33 @@ body {
 }
 
 .btn-tab {
-  padding: 0.75rem 1.5rem;
-  border: 2px solid transparent;
-  background: linear-gradient(135deg, #f8f9fa 0%, #f1f3f5 100%);
-  color: var(--gray-600);
+  padding: 0.75rem 0.5rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--gray-400);
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 0;
+  font-family: 'Montserrat', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   position: relative;
+  margin-bottom: -1px; /* Para sobrepor a borda do container */
 }
 
 .btn-tab:hover {
-  background: linear-gradient(135deg, #f0f4f8 0%, #e8ecf0 100%);
+  background: transparent;
   color: var(--primary-color);
-  transform: translateY(-2px);
+  transform: none;
+  border-bottom-color: rgba(42, 59, 78, 0.2);
 }
 
 .btn-tab.active {
-  background: linear-gradient(135deg, #28a745 0%, #229e3b 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: var(--primary-color);
+  box-shadow: none;
+  border-bottom: 3px solid var(--primary-color);
 }
 
 .tab-content {
@@ -401,14 +397,37 @@ body {
   margin-bottom: 1.5rem;
 }
 
-/* [REACT-FIX] Global label styles removidos: forçavam uppercase e letter-spacing
-   em TODOS os <label> do React, conflitando com classes Tailwind inline.
+/* Estilos base MÍNIMOS para formulários (pós-preflight Tailwind v4).
+   Estes NÃO sobrescrevem classes Tailwind (px-4, py-3, rounded-xl, etc.)
+   mas garantem que campos "nus" (sem className) tenham aparência funcional.
+   Campos com classes Tailwind inline usam os estilos da classe.
 */
+label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}
 
-/* [REACT-FIX] Global input/select/textarea styles removidos: adicionavam
-   border:1.5px solid, border-radius:6px, padding a TODOS os campos,
-   conflitando com rounded-xl, rounded-2xl e outros Tailwind dos componentes React.
-*/
+input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--gray-800);
+}
+
+/* Remove spinner do input type=number (evita sobreposição com R$) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
 
 /* ============================================
    BOTÕES
@@ -441,9 +460,9 @@ body {
   min-height: 28px;
   max-width: fit-content;
   width: auto;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  background: linear-gradient(135deg, #53647A 0%, #2A3B4E 100%);
   color: white;
-  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12);
+  box-shadow: 0 2px 6px rgba(42, 59, 78, 0.12);
   white-space: nowrap;
   grid-column: auto !important;
   justify-self: start;
@@ -452,13 +471,13 @@ body {
 }
 
 .btn-primary:hover {
-  box-shadow: 0 3px 10px rgba(59, 130, 246, 0.2);
+  box-shadow: 0 3px 10px rgba(42, 59, 78, 0.2);
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12);
+  box-shadow: 0 2px 6px rgba(42, 59, 78, 0.12);
 }
 
 .btn-primary:disabled {
@@ -517,10 +536,12 @@ body {
   align-items: center;
   gap: 10px;
   color: var(--gray-800);
-  font-size: 1.1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border-bottom: 2px solid var(--gray-200);
+  font-size: 1.15rem;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+  border-bottom: 1px solid var(--gray-200);
   padding-bottom: 1rem;
 }
 
@@ -545,7 +566,7 @@ body {
 }
 
 .valor-negativo {
-  color: #dc3545;
+  color: #B25A5A; /* Redbrick premium */
   font-weight: 600;
 }
 
@@ -619,11 +640,8 @@ body {
   }
 }
 
-@media (max-width: 500px) {
-  table {
-    font-size: 0.85rem;
-  }
-}
+/* [REACT-FIX] Regra removida: table font-size global comprimia texto em mobile */
+
 
 /* ============================================
    SELECTS CUSTOMIZADOS
@@ -656,8 +674,8 @@ body {
 #vda-categoria-ativo:hover,
 #evt-rendimento-tipo:hover,
 #vda-nome-ativo:hover {
-  border-color: #3b82f6;
-  background-color: #f9fafb;
+  border-color: #2A3B4E;
+  background-color: #fafaf9;
 }
 
 #inv-tipo:focus,
@@ -666,9 +684,9 @@ body {
 #evt-rendimento-tipo:focus,
 #vda-nome-ativo:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-  background-color: #f9fafb;
+  border-color: #2A3B4E;
+  box-shadow: 0 0 0 3px rgba(42, 59, 78, 0.1);
+  background-color: #fafaf9;
 }
 
 #inv-tipo:disabled,
@@ -701,10 +719,6 @@ body {
 
 .mb-20 {
   margin-bottom: 20px;
-}
-
-.hidden {
-  display: none;
 }
 
 .tab-content.hidden {

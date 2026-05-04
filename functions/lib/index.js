@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.notificarExclusaoFamilia = exports.enviarEmailConvite = void 0;
+exports.notificarExclusaoFamilia = exports.enviarEmailConviteApp = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
 const v2_1 = require("firebase-functions/v2");
 const admin = require("firebase-admin");
@@ -34,7 +34,7 @@ const transporter = nodemailer.createTransport({
 /**
  * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
  */
-exports.enviarEmailConvite = (0, firestore_1.onDocumentCreated)('invites/{inviteId}', async (event) => {
+exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)('invites/{inviteId}', async (event) => {
     const snap = event.data;
     if (!snap)
         return;

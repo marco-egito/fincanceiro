@@ -7,6 +7,7 @@ import { CategoriaConfig, AdminRepository } from '../services/db/AdminRepository
 import { DespesasRepository } from '../services/db/DespesasRepository';
 import { ReceitasRepository } from '../services/db/ReceitasRepository';
 import { CartoesRepository, Cartao } from '../services/db/CartoesRepository';
+import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { useAuth } from '../context/AuthContext';
 
 const transactionSchema = z.object({
@@ -33,6 +34,7 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
   const [loading, setLoading] = useState(false);
   const [categorias, setCategorias] = useState<CategoriaConfig[]>([]);
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
+  const [contas, setContas] = useState<ContaBancaria[]>([]);
 
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<TransactionData>({
     resolver: zodResolver(transactionSchema),
@@ -54,9 +56,13 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
       const repoCartoes = new CartoesRepository(workspaceId);
       const unsubCartoes = repoCartoes.listenCartoes((data) => setCartoes(data));
       
+      const repoContas = new ContasRepository(workspaceId);
+      const unsubContas = repoContas.listenContas((data) => setContas(data));
+      
       return () => {
          unsub();
          unsubCartoes();
+         unsubContas();
       };
     } else {
       reset(); // Clean form on close
@@ -78,20 +84,23 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
       if (type === 'despesa') {
         const repo = new DespesasRepository(workspaceId);
         const c = cartoes.find(x => x.id === data.conta);
+        const contaObj = contas.find(x => x.id === data.conta);
         
         await repo.addDespesa({
           descricao: data.descricao,
           valor: parseFloat(data.valor.replace(',', '.')),
           data: data.data,
           categoriaId: data.categoria,
-          cartaoId: data.conta,
-          nomeCartao: c ? (c.banco || c.nome) : undefined,
-          formaPagamento: 'Cartão de Crédito', // Assuming default for now, legacy had both cartoes_credito and dinheiro mapped here
+          cartaoId: c ? data.conta : undefined,
+          nomeCartao: c ? (c.nome) : undefined,
+          contaId: contaObj ? data.conta : undefined,
+          nomeConta: contaObj ? (contaObj.nome) : undefined,
+          formaPagamento: c ? 'Cartão de Crédito' : 'Conta Corrente',
           pago: data.situacao
         });
       } else {
         const repo = new ReceitasRepository(workspaceId);
-        const c = cartoes.find(x => x.id === data.conta);
+        const contaObj = contas.find(x => x.id === data.conta);
 
         await repo.addReceita({
           descricao: data.descricao,
@@ -99,7 +108,7 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
           data: data.data,
           categoriaId: data.categoria,
           contaId: data.conta,
-          nomeConta: c ? (c.banco || c.nome) : undefined,
+          nomeConta: contaObj ? (contaObj.nome) : undefined,
           recebido: data.situacao
         });
       }
@@ -179,12 +188,23 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
                  {errors.categoria && <p className="text-red-500 text-xs font-bold mt-1">{errors.categoria.message}</p>}
               </div>
               <div>
-                 <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Conta/Cartão</label>
+                 <label className="block text-xs font-bold text-slate-500 uppercase mb-2">{isDespesa ? 'Conta/Cartão' : 'Conta'}</label>
                  <select {...register('conta')} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-100 font-bold text-slate-700">
                     <option value="" disabled>Selecione...</option>
-                    {cartoes.map(c => (
-                       <option key={c.id} value={c.id}>{c.banco || c.nome}</option>
-                    ))}
+                    {isDespesa && cartoes.length > 0 && (
+                      <optgroup label="Cartões de Crédito">
+                        {cartoes.map(c => (
+                           <option key={c.id} value={c.id}>{c.nome}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {(contas.length > 0 || !isDespesa) && (
+                      <optgroup label="Contas Bancárias">
+                        {contas.map(c => (
+                           <option key={c.id} value={c.id}>{c.nome}</option>
+                        ))}
+                      </optgroup>
+                    )}
                  </select>
                  {errors.conta && <p className="text-red-500 text-xs font-bold mt-1">{errors.conta.message}</p>}
               </div>

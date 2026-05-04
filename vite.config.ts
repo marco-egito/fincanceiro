@@ -15,6 +15,6 @@ export default defineConfig({
     open: true,
   },
   build: {
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 3000,
   },
 });

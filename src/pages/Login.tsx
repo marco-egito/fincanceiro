@@ -26,47 +26,43 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex w-full bg-slate-50 relative overflow-hidden">
+    <div className="min-h-screen flex w-full bg-brand-light relative overflow-hidden font-sans">
       
-      {/* BACKGROUND EFFECTS */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
-
       {/* LEFT SIDE: FORM */}
-      <div className="w-full lg:w-[45%] flex flex-col justify-center items-center px-8 sm:px-12 relative z-10">
+      <div className="w-full lg:w-[40%] flex flex-col justify-center items-center px-8 sm:px-12 relative z-10 bg-white/95 backdrop-blur-2xl shadow-[10px_0_30px_rgba(0,0,0,0.1)]">
         <div className="w-full max-w-sm">
           
-          <div className="mb-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <div className="w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-blue-500/30 mb-6">
-              <i className="fa-solid fa-vault text-2xl"></i>
+          <div className="flex flex-col items-center lg:items-start mb-10 animate-fade-in transition-all duration-700">
+            <div className="w-16 h-16 bg-gradient-to-br from-primary to-brand-dark rounded-2xl flex items-center justify-center text-brand-light shadow-lg mb-6 shadow-[#2A3B4E]/20">
+              <i className="fa-solid fa-chart-pie text-3xl"></i>
             </div>
-            <h1 className="text-4xl font-black text-slate-800 tracking-tighter mb-2">Acesso Restrito</h1>
-            <p className="text-slate-500 font-medium">Controle seu patrimônio financeiro no padrão Private.</p>
+            <h1 className="text-4xl font-black text-primary tracking-tight mb-2 text-center lg:text-left w-full">Acesso Restrito</h1>
+            <p className="text-primary-hover font-medium text-center lg:text-left w-full">Entre para gerenciar seu patrimônio.</p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-150">
+          <form onSubmit={handleLogin} className="space-y-6 animate-fade-in transition-all duration-700 delay-150">
             <div>
-               <label className="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">E-mail de Acesso</label>
+               <label className="block text-xs font-bold text-primary-hover uppercase mb-2 ml-1">E-mail de Acesso</label>
                <input
                  type="email"
                  placeholder="seu@email.com"
                  value={email}
                  onChange={(e) => setEmail(e.target.value)}
-                 className="w-full px-5 py-4 bg-white/80 backdrop-blur-sm rounded-2xl outline-none border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-700 shadow-sm"
+                 className="w-full px-5 py-4 bg-white rounded-2xl outline-none border-2 border-brand-light/70 focus:border-success focus:ring-4 focus:ring-success/10 transition-all font-semibold text-primary shadow-sm"
                  required
                />
             </div>
             <div>
                <div className="flex justify-between items-center mb-2 mx-1">
-                 <label className="text-xs font-bold text-slate-500 uppercase">Senha</label>
-                 <a href="#" className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors">Esqueceu?</a>
+                 <label className="text-xs font-bold text-primary-hover uppercase">Senha</label>
+                 <a href="#" className="text-xs font-bold text-success hover:text-brand-dark transition-colors">Esqueceu a senha?</a>
                </div>
                <input
                  type="password"
                  placeholder="••••••••"
                  value={password}
                  onChange={(e) => setPassword(e.target.value)}
-                 className="w-full px-5 py-4 bg-white/80 backdrop-blur-sm rounded-2xl outline-none border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-700 shadow-sm"
+                 className="w-full px-5 py-4 bg-white rounded-2xl outline-none border-2 border-brand-light/70 focus:border-success focus:ring-4 focus:ring-success/10 transition-all font-semibold text-primary shadow-sm"
                  required
                />
             </div>
@@ -74,9 +70,9 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading}
-              className={`w-full bg-slate-900 text-white py-4 rounded-2xl font-black text-lg transition-all shadow-xl shadow-slate-900/20 mt-4 hover:scale-[1.02] active:scale-[0.98] ${loading ? 'opacity-70 cursor-wait' : ''}`}
+              className={`w-full bg-success hover:bg-brand-dark text-white py-4 rounded-2xl font-black text-lg transition-all shadow-lg shadow-success/30 mt-4 hover:translate-y-[-2px] active:translate-y-0 flex justify-center items-center ${loading ? 'opacity-70 cursor-wait' : ''}`}
             >
-              {loading ? <i className="fa-solid fa-circle-notch fa-spin"></i> : 'Entrar na Plataforma'}
+              {loading ? <i className="fa-solid fa-circle-notch fa-spin"></i> : 'Acessar Conta'}
             </button>
           </form>
 
@@ -84,27 +80,51 @@ const Login = () => {
       </div>
 
       {/* RIGHT SIDE: PRESENTATION (Hidden on mobile) */}
-      <div className="hidden lg:flex w-[55%] bg-slate-900 flex-col items-center justify-center p-12 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 to-purple-800/20"></div>
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+      <div className="hidden lg:flex w-[60%] flex-col items-center justify-center relative overflow-hidden bg-primary shadow-inner">
+        {/* Background Image Setup */}
+        <div 
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-50 mix-blend-overlay"
+          style={{ backgroundImage: `url('/login_image.png')` }}
+        />
         
-        <div className="max-w-lg text-center relative z-10 animate-in fade-in slide-in-from-right-8 duration-1000">
-          <div className="w-full h-80 bg-white/10 backdrop-blur-md border border-white/10 rounded-[2.5rem] shadow-2xl p-8 flex flex-col justify-between mb-10 overflow-hidden relative">
-             <div className="absolute -right-12 -top-12 w-48 h-48 bg-blue-500/40 rounded-full blur-3xl"></div>
-             <div>
-                <p className="text-white/60 font-bold uppercase tracking-widest text-sm text-left">Patrimônio Líquido Acumulado</p>
-                <h3 className="text-white font-black text-5xl tracking-tighter text-left mt-2">R$ 143.080,00</h3>
-             </div>
-             <div className="w-full h-32 bg-gradient-to-t from-emerald-400/20 to-transparent rounded-b-[2rem] border-b-4 border-emerald-400 mt-4 flex items-end px-4 pb-4">
-                <span className="text-emerald-400 font-bold text-sm bg-emerald-400/10 px-3 py-1 rounded-full"><i className="fa-solid fa-arrow-trend-up mr-2"></i> +14.2% a.a</span>
+        {/* Gradients to blend colors smoothly */}
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/95 via-primary/80 to-brand-dark/90 pointer-events-none"></div>
+        
+        {/* Content */}
+        <div className="max-w-2xl text-center relative z-20 p-12 w-full animate-fade-in transition-all duration-1000">
+          
+          <div className="w-full bg-white/5 backdrop-blur-xl border border-white/10 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] p-12 flex flex-col justify-between text-left overflow-hidden relative group">
+             
+             {/* decorative blob */}
+             <div className="absolute -right-20 -top-20 w-80 h-80 bg-success/20 rounded-full blur-3xl group-hover:bg-success/30 transition-all duration-1000 pointer-events-none"></div>
+             <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-primary-hover/20 rounded-full blur-3xl group-hover:bg-primary-hover/30 transition-all duration-1000 pointer-events-none"></div>
+             
+             <div className="relative z-10 w-full animate-fade-in">
+                <div className="w-16 h-16 rounded-full bg-brand-light/10 flex items-center justify-center mb-8 border border-brand-light/20 shadow-sm">
+                   <i className="fa-solid fa-quote-left text-2xl text-brand-light"></i>
+                </div>
+                
+                <h2 className="text-3xl lg:text-5xl font-black text-white tracking-tight leading-tight mb-6">
+                  Inteligência financeira <br /> <span className="text-brand-light">para o seu futuro.</span>
+                </h2>
+                
+                <p className="text-brand-light/80 font-normal text-lg leading-relaxed mb-10 max-w-lg">
+                  Simplifique suas finanças e alcance seus objetivos com nossa plataforma exclusiva. 
+                  Tenha total controle sobre seu patrimônio com métricas em tempo real e análises profundas no padrão ouro.
+                </p>
+                
+                <div className="flex items-center gap-6 pt-6 border-t border-white/10">
+                  <div className="w-14 h-14 rounded-2xl bg-success flex items-center justify-center shadow-lg shadow-success/20">
+                    <i className="fa-solid fa-shield-halved text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h4 className="text-white font-bold text-lg mb-1">Ambiente Seguro</h4>
+                    <p className="text-brand-light/60 text-sm font-medium">Criptografia e proteção de dados avançada</p>
+                  </div>
+                </div>
              </div>
           </div>
           
-          <h2 className="text-3xl font-black text-white tracking-tight mb-4">Bem-vindo ao Padrão Ouro.</h2>
-          <p className="text-slate-400 font-medium text-lg leading-relaxed">
-            Tenha a clareza e as rédeas da sua vida financeira com métricas em tempo real, 
-            arquitetura enxuta e layout de alto nível.
-          </p>
         </div>
       </div>
 

@@ -5,7 +5,6 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: ()
   
   const navItems = [
     { name: 'Início', path: '/dashboard', icon: 'fa-house-chimney' },
-    { name: 'Caixa (Em Breve)', path: '/caixa', icon: 'fa-arrow-right-arrow-left' },
     { name: 'Despesas', path: '/despesas', icon: 'fa-receipt' },
     { name: 'Receitas', path: '/receitas', icon: 'fa-arrow-down-up-across-line' },
     { name: 'Cartões', path: '/cartoes', icon: 'fa-credit-card' },
@@ -45,6 +44,7 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: ()
             <NavLink
               key={item.path}
               to={item.path}
+              id={`nav-${item.path.substring(1)}`}
               className={({ isActive }) => 
                 `flex items-center gap-4 px-4 py-3 rounded-2xl transition-all font-bold text-sm
                 ${isActive 

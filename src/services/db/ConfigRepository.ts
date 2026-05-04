@@ -6,12 +6,14 @@ export interface UserConfig {
   metaGlobalGastos: number;
   saldoCaixaPCD: number;
   tema?: 'light' | 'dark';
+  showSystemTutorial?: boolean;
 }
 
 const DEFAULT_CONFIG: UserConfig = {
   uid: '',
   metaGlobalGastos: 15000,
-  saldoCaixaPCD: 0
+  saldoCaixaPCD: 0,
+  showSystemTutorial: true
 };
 
 export class ConfigRepository {

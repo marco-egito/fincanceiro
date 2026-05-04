@@ -46,14 +46,14 @@
 
 /* 2. Container Principal */
 #app-container {
-  padding-top: 70px;
+  padding-top: 2px;
   min-height: 100vh;
   background-color: #f8fafc;
 }
 
 .main-content {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 1.5rem;
   /* Espaço generoso no final para rolar até o último item */

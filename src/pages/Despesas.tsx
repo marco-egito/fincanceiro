@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { TableSkeleton } from '../components/Skeletons';
 import { DespesasRepository, Despesa } from '../services/db/DespesasRepository';
 import { useAuth } from '../context/AuthContext';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
+import { ConciliacaoFatura } from '../components/ConciliacaoFatura';
 
 export const Despesas = () => {
   const { currentUser } = useAuth();
@@ -11,10 +13,12 @@ export const Despesas = () => {
   const [despesas, setDespesas] = useState<Despesa[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<FilterState | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   // Modal States
   const [isModalDespesaOpen, setModalDespesaOpen] = useState(false);
   const [isModalFaturaOpen, setModalFaturaOpen] = useState(false);
+  const [isModalConciliarOpen, setModalConciliarOpen] = useState(false);
   const [categorias, setCategorias] = useState<Record<string, CategoriaConfig>>({});
   
   useEffect(() => {
@@ -65,32 +69,44 @@ export const Despesas = () => {
     };
   }, [currentUser, filters]);
 
-  const despesasFiltradas = despesas;
+  const despesasFiltradas = despesas.filter(d => {
+    if (!searchTerm) return true;
+    return d.descricao.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
       
-      {/* HEADER DA TELA */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-black text-slate-800 tracking-tight">Gestão de Despesas</h1>
-          <p className="text-slate-500 font-medium mt-1">Acompanhe e concilie todos os seus gastos no detalhe.</p>
-        </div>
-        
-        <div className="flex gap-2">
-            <button onClick={() => setModalFaturaOpen(true)} className="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2 rounded-xl shadow-lg transition-all flex items-center gap-2">
-              <i className="fa-solid fa-file-invoice-dollar"></i> Pagar Fatura
-            </button>
-             <button onClick={() => setModalDespesaOpen(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2 rounded-xl shadow-lg shadow-red-100 transition-all flex items-center gap-2">
-              <i className="fa-solid fa-plus"></i> Despesa
-            </button>
-        </div>
-      </div>
-
-      {/* BARRA DE FERRAMENTAS E FILTROS */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row gap-4 items-center justify-end">
-        <div className="w-full md:w-auto">
+      {/* FILTROS INJETADOS NO CABEÇALHO GLOBAL (somente mês/ano/família) */}
+      {document.getElementById('header-filters-portal') && createPortal(
+        <div className="bg-white/15 border border-white/10 p-2 sm:p-2.5 rounded-[20px] shadow-sm w-full md:w-auto">
           <DashboardFilters onFilterChange={setFilters} />
+        </div>,
+        document.getElementById('header-filters-portal')!
+      )}
+
+      {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
+      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex-1 relative w-full md:w-auto">
+           <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+           <input 
+              type="text" 
+              placeholder="Buscar por iFood, Uber, Mercado..." 
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
+           />
+        </div>
+        <div className="flex gap-2 w-full md:w-auto shrink-0 flex-wrap justify-end">
+           <button onClick={() => setModalConciliarOpen(true)} className="flex-1 md:flex-none justify-center bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+             <i className="fa-solid fa-file-pdf"></i> Fatura PDF
+           </button>
+           <button onClick={() => setModalFaturaOpen(true)} className="flex-1 md:flex-none justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+             <i className="fa-solid fa-file-invoice-dollar"></i> Pagar Fatura
+           </button>
+           <button onClick={() => setModalDespesaOpen(true)} className="flex-1 md:flex-none justify-center bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-red-100 transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+             <i className="fa-solid fa-plus"></i> Despesa
+           </button>
         </div>
       </div>
 
@@ -112,9 +128,9 @@ export const Despesas = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 text-sm">
-                {despesasFiltradas.length > 0 ? (
+                {despesasFiltradas.length > 0 && (
                   despesasFiltradas.map((despesa) => (
-                    <tr key={despesa.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <tr key={despesa.id} className="hover:bg-slate-50/80 transition-colors group hidden md:table-row">
                       <td className="p-4 px-6">
                         <div className="font-bold text-slate-800">{despesa.descricao}</div>
                         <div className="text-xs text-slate-400 font-medium">{new Date(despesa.data + 'T12:00:00').toLocaleDateString('pt-BR')}</div>
@@ -126,7 +142,7 @@ export const Despesas = () => {
                         </span>
                       </td>
                       <td className="p-4">
-                        <div className="font-bold text-slate-700">{despesa.formaPagamento || 'Conta/Cartão'}</div>
+                        <div className="font-bold text-slate-700">{despesa.formaPagamento || 'Conta'}</div>
                         <div className="text-xs text-slate-400 font-medium lowercase">{despesa.nomeCartao || '-'}</div>
                       </td>
                       <td className="p-4 font-black tracking-tight text-slate-800">
@@ -163,15 +179,85 @@ export const Despesas = () => {
                       </td>
                     </tr>
                   ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="p-12 text-center text-slate-400 font-bold">
-                      Nenhuma despesa encontrada para esta busca.
-                    </td>
-                  </tr>
                 )}
               </tbody>
             </table>
+
+            {/* MOBILE CARD LIST */}
+            <div className="md:hidden flex flex-col pt-2">
+              {despesasFiltradas.length > 0 && despesasFiltradas.map((despesa) => (
+                <div key={`mobile-${despesa.id}`} className="p-4 border-b border-slate-100 hover:bg-slate-50 transition-colors flex flex-col gap-3">
+                   <div className="flex justify-between items-start">
+                     <div className="flex items-center gap-3">
+                       <div className="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center shrink-0">
+                         <i className={`fa-solid ${categorias[despesa.categoriaId || despesa.categoria || '']?.icone || 'fa-tag'}`}></i>
+                       </div>
+                       <div>
+                         <h4 className="font-bold text-slate-800 leading-tight">{despesa.descricao}</h4>
+                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{categorias[despesa.categoriaId || despesa.categoria || '']?.nome || 'Sem Categoria'}</span>
+                       </div>
+                     </div>
+                     <div className="text-right">
+                       <div className="font-black text-slate-800">
+                         R$ {Number(despesa.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                       </div>
+                     </div>
+                   </div>
+                   <div className="flex justify-between items-center bg-slate-50 rounded-xl p-2.5 px-3">
+                      <div className="flex flex-col">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Vencimento</span>
+                        <span className="text-xs font-bold text-slate-600">{new Date(despesa.data + 'T12:00:00').toLocaleDateString('pt-BR', {day:'numeric', month:'short'})}</span>
+                      </div>
+                      <div className="flex flex-col items-center">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Pagamento</span>
+                        <span className="text-xs font-black text-slate-600 truncate max-w-[80px]">{despesa.formaPagamento === 'cartao_credito' ? 'Cartão' : 'Pix/Conta'}</span>
+                      </div>
+                      <div className="flex flex-col items-end">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Situação</span>
+                        {despesa.pago || despesa.status === 'pago' ? (
+                          <span className="text-xs font-black text-emerald-500"><i className="fa-solid fa-check"></i> Pago</span>
+                        ) : (
+                          <span className="text-xs font-black text-amber-500"><i className="fa-solid fa-clock"></i> Pendente</span>
+                        )}
+                      </div>
+                   </div>
+                   <div className="flex justify-end gap-2 mt-1">
+                      <button className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs"><i className="fa-solid fa-pen mr-1"></i> Editar</button>
+                      <button onClick={async () => {
+                         if(window.confirm('Excluir esta despesa?')) {
+                            const repo = new DespesasRepository(currentUser!.uid);
+                            await repo.deleteDespesa(despesa.id!);
+                         }
+                      }} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
+                   </div>
+                </div>
+              ))}
+            </div>
+
+            {/* EMPTY STATE AMIGÁVEL PARA LEIGOS */}
+            {despesasFiltradas.length === 0 && (
+              <div className="p-10 md:p-16 flex flex-col items-center justify-center text-center animate-in fade-in zoom-in-95 duration-300">
+                <div className="w-24 h-24 sm:w-32 sm:h-32 mb-6 bg-red-50 rounded-full flex items-center justify-center border-4 border-white shadow-xl shadow-red-100">
+                  <i className="fa-solid fa-mug-hot text-4xl sm:text-5xl text-red-400 transform -rotate-12"></i>
+                </div>
+                {searchTerm ? (
+                  <>
+                    <h3 className="text-xl font-black text-slate-800 mb-2">Nada encontrado</h3>
+                    <p className="text-sm text-slate-500 max-w-sm">Não achamos nenhum gasto com "{searchTerm}". Tente buscar por outra palavra.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-3 tracking-tight">Nenhuma despesa por aqui!</h3>
+                    <p className="text-sm font-medium text-slate-500 max-w-sm mb-6 leading-relaxed">
+                      Sua lista de gastos está vazia. Que tal anotar aquele cafézinho que você tomou hoje de manhã?
+                    </p>
+                    <button onClick={() => setModalDespesaOpen(true)} className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-red-200 transition-all hover:scale-105 flex items-center gap-2">
+                       <i className="fa-solid fa-plus text-lg"></i> Anotar meu primeiro gasto
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           
           <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
@@ -208,6 +294,8 @@ export const Despesas = () => {
             </div>
          </div>
       )}
+
+      <ConciliacaoFatura isOpen={isModalConciliarOpen} onClose={() => setModalConciliarOpen(false)} onImportComplete={() => {}} />
 
     </div>
   );
