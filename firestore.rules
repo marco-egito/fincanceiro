@@ -10,10 +10,10 @@ service cloud.firestore {
 
     // Função para verificar se o requisitante está na lista connectedMembers do dono do recurso
     function isFamilyMember(ownerId) {
-      let ownerDoc = get(/databases/$(database)/documents/users/$(ownerId));
       return request.auth != null && 
-             ownerDoc != null && 
-             request.auth.uid in ownerDoc.data.connectedMembers;
+             ownerId != null &&
+             exists(/databases/$(database)/documents/users/$(ownerId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/users/$(ownerId)).data.get('connectedMembers', []);
     }
 
     // Função combinada de acesso
@@ -71,9 +71,9 @@ service cloud.firestore {
       allow create: if isOwner(request.resource.data.userId);
     }
 
-    match /config/{docId} {
-      allow read, update, delete: if hasAccess(resource.data.userId);
-      allow create: if isOwner(request.resource.data.userId);
+    match /user_configs/{docId} {
+      allow read, update, delete: if hasAccess(docId) || hasAccess(resource.data.userId);
+      allow create: if isOwner(docId) || isOwner(request.resource.data.userId);
     }
 
     // -- CACHE DE COTAÇÕES (Público para usuários logados) --

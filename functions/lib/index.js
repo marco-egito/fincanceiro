@@ -132,4 +132,5 @@ exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)('users/{us
 });
 // --- NOVAS EXPORTAÇÕES (Fase 3: Módulo Financeiro Backend) ---
 __exportStar(require("./despesas"), exports);
+__exportStar(require("./family"), exports);
 //# sourceMappingURL=index.js.map

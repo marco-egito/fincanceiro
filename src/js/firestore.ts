@@ -19,9 +19,6 @@ import {
   serverTimestamp,
   writeBatch,
   Unsubscribe,
-  arrayUnion,
-  arrayRemove,
-  deleteField,
 } from 'firebase/firestore';
 import { db, auth } from './init-firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -72,8 +69,8 @@ const firestoreAPI = {
   },
 
   async checkAndAcceptInvites(
-    userEmail: string,
-    userUid: string
+    _userEmail: string,
+    _userUid: string
   ): Promise<{
     accepted: boolean;
     inviterName?: string;
