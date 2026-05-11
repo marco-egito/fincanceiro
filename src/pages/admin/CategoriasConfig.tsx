@@ -71,7 +71,11 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
           </div>
           <div className="w-[150px]">
              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Tipo</label>
-             <select value={tipo} onChange={e => setTipo(e.target.value as any)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none">
+             <select
+               value={tipo}
+               onChange={(e) => setTipo(e.target.value as CategoriaConfig['tipo'])}
+               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none"
+             >
                <option value="despesa">Despesa</option>
                <option value="receita">Receita</option>
              </select>

@@ -1,10 +1,12 @@
+import type { FieldValue, Timestamp } from 'firebase/firestore';
+
 /**
  * index.ts - Definições de Tipos Globais da Aplicação
  * Versão atualizada: Padronização para 'ticker' e adição de 'status' em Receita.
  */
 
 // Tipo para datas e timestamps do Firebase
-export type FirestoreTimestamp = any;
+export type FirestoreTimestamp = Timestamp | FieldValue | null | undefined;
 
 export interface UserProfile {
   uid: string;

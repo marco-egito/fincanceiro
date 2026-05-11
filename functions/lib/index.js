@@ -91,7 +91,8 @@ exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)({
     }
     catch (error) {
         console.error('❌ Erro convite:', error);
-        await snap.ref.update({ emailError: error.message });
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido ao enviar convite.';
+        await snap.ref.update({ emailError: errorMessage });
     }
 });
 /**
@@ -152,4 +153,5 @@ exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)({
 // --- NOVAS EXPORTAÇÕES (Fase 3: Módulo Financeiro Backend) ---
 __exportStar(require("./despesas"), exports);
 __exportStar(require("./family"), exports);
+__exportStar(require("./dashboard"), exports);
 //# sourceMappingURL=index.js.map

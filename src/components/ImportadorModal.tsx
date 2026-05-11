@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
-import { doc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, getDocs, query, where, documentId } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { toast } from 'react-hot-toast';
 import { TransacaoImportada } from '../utils/ofxParser';
 import { commitInChunks } from '../utils/firestoreBatch';
+import { buildImportRegistryId } from '../utils/importIdentity';
 
 type ImportMapConfig = {
   tipo: 'despesa' | 'receita';
@@ -17,7 +18,7 @@ type ImportMapConfig = {
 interface Props {
   transacoes: TransacaoImportada[];
   onClose: () => void;
-  onImportComplete: () => void;
+  onImportComplete: (result: { importedCount: number; duplicateCount: number }) => void;
 }
 
 export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props) => {
@@ -37,6 +38,24 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
   });
   
   const [saving, setSaving] = useState(false);
+
+  const findExistingRegistryIds = async (registryIds: string[]): Promise<Set<string>> => {
+     const existingIds = new Set<string>();
+     const chunkSize = 30;
+
+     for (let index = 0; index < registryIds.length; index += chunkSize) {
+        const chunk = registryIds.slice(index, index + chunkSize);
+        const snapshot = await getDocs(
+          query(collection(db, 'import_registry'), where(documentId(), 'in', chunk))
+        );
+
+        snapshot.forEach((docSnapshot) => {
+          existingIds.add(docSnapshot.id);
+        });
+     }
+
+     return existingIds;
+  };
 
   useEffect(() => {
      if(!currentUser) return;
@@ -62,7 +81,12 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
          return;
       }
       
-      const docsToPersist: Array<{ collectionName: 'despesas' | 'receitas'; data: Record<string, unknown> }> = [];
+      const docsToPersist: Array<{
+        collectionName: 'despesas' | 'receitas';
+        data: Record<string, unknown>;
+        registryId: string;
+        registryData: Record<string, unknown>;
+      }> = [];
       
       for(const t of transacoes) {
          const config = mapas[t.id];
@@ -73,6 +97,7 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
          }
          
          const colName = config.tipo === 'despesa' ? 'despesas' : 'receitas';
+         const registryId = buildImportRegistryId(currentUser!.uid, contaSelecionada, t.id);
          const dados: Record<string, unknown> = {
              userId: currentUser!.uid,
              descricao: t.descricao,
@@ -80,6 +105,11 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
              data: t.data,
              categoriaId: config.categoriaId,
              contaId: contaSelecionada,
+             importFingerprint: t.id,
+             importSourceType: t.origem,
+             importSourceRecordKey: t.sourceRecordKey,
+             externalTransactionId: t.externalId ?? null,
+             importedAt: serverTimestamp(),
              createdAt: serverTimestamp(),
           };
          
@@ -89,7 +119,24 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
          }
          if(config.tipo === 'receita') dados.recebido = true;
          
-         docsToPersist.push({ collectionName: colName, data: dados });
+         docsToPersist.push({
+           collectionName: colName,
+           data: dados,
+           registryId,
+           registryData: {
+             userId: currentUser!.uid,
+             contaId: contaSelecionada,
+             fingerprint: t.id,
+             sourceType: t.origem,
+             sourceRecordKey: t.sourceRecordKey,
+             externalTransactionId: t.externalId ?? null,
+             transactionDate: t.data,
+             transactionAmount: Math.abs(t.valor),
+             transactionDescription: t.descricao,
+             importedAs: config.tipo,
+             createdAt: serverTimestamp(),
+           },
+         });
       }
       
       if(docsToPersist.length === 0) {
@@ -99,11 +146,29 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
       
       setSaving(true);
       try {
-         await commitInChunks(db, docsToPersist, (batch, item) => {
+         const existingRegistryIds = await findExistingRegistryIds(
+           docsToPersist.map((item) => item.registryId)
+         );
+         const docsToImport = docsToPersist.filter(
+           (item) => !existingRegistryIds.has(item.registryId)
+         );
+         const duplicateCount = docsToPersist.length - docsToImport.length;
+
+         if (docsToImport.length === 0) {
+           toast('Todas as transações selecionadas já foram importadas anteriormente.');
+           setSaving(false);
+           return;
+         }
+
+         await commitInChunks(db, docsToImport, (batch, item) => {
            const docRef = doc(collection(db, item.collectionName));
            batch.set(docRef, item.data);
+           batch.set(doc(db, 'import_registry', item.registryId), item.registryData);
+         }, 200);
+         onImportComplete({
+           importedCount: docsToImport.length,
+           duplicateCount,
          });
-         onImportComplete();
       } catch(err) {
          toast.error("Erro ao transacionar lote. Tente novamente.");
       }

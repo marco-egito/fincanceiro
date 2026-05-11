@@ -1,8 +1,24 @@
-import { collection, doc, query, where, orderBy, onSnapshot, serverTimestamp, getDocs, deleteDoc, getDoc } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  DocumentReference,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  QueryConstraint,
+  serverTimestamp,
+  startAfter,
+  where,
+} from 'firebase/firestore';
 import { db, functions } from '../firebase';
 import { httpsCallable } from 'firebase/functions';
 import { addMonthsToIsoDate, todayIsoDate } from '../../utils/date';
 import { commitInChunks } from '../../utils/firestoreBatch';
+import { clampPageSize, PageRequest, PageResult } from './pagination';
 
 export interface Despesa {
   id?: string;
@@ -24,6 +40,10 @@ export interface Despesa {
   compraId?: string;
 }
 
+interface DespesaPendenteCartao extends Despesa {
+  ref: DocumentReference;
+}
+
 export class DespesasRepository {
   private userId: string;
 
@@ -37,22 +57,54 @@ export class DespesasRepository {
     return collection(db, 'despesas');
   }
 
-  listenDespesas(start: string, end: string, userIds: string[], callback: (data: Despesa[]) => void) {
-    let qOps: any[] = [where('userId', 'in', userIds)];
-    
-    if (start !== 'all' && end !== 'all') {
-       qOps.push(where('data', '>=', start));
-       qOps.push(where('data', '<=', end));
-    }
-    
-    qOps.push(orderBy('data', 'desc'));
+  private buildQueryConstraints(start: string, end: string, userIds: string[]): QueryConstraint[] {
+    const effectiveUserIds = userIds.length ? userIds : [this.userId];
+    const qOps: QueryConstraint[] = [where('userId', 'in', effectiveUserIds)];
 
-    const q = query(this.collectionRef, ...qOps);
+    if (start !== 'all' && end !== 'all') {
+      qOps.push(where('data', '>=', start));
+      qOps.push(where('data', '<=', end));
+    }
+
+    qOps.push(orderBy('data', 'desc'));
+    return qOps;
+  }
+
+  listenDespesas(start: string, end: string, userIds: string[], callback: (data: Despesa[]) => void) {
+    const q = query(this.collectionRef, ...this.buildQueryConstraints(start, end, userIds));
 
     return onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Despesa);
       callback(data);
     });
+  }
+
+  async getDespesasPage({
+    start,
+    end,
+    userIds,
+    pageSize,
+    cursor = null,
+  }: PageRequest): Promise<PageResult<Despesa>> {
+    const safePageSize = clampPageSize(pageSize);
+    const qOps = [...this.buildQueryConstraints(start, end, userIds)];
+
+    if (cursor) {
+      qOps.push(startAfter(cursor));
+    }
+
+    qOps.push(limit(safePageSize + 1));
+
+    const snapshot = await getDocs(query(this.collectionRef, ...qOps));
+    const hasNextPage = snapshot.docs.length > safePageSize;
+    const visibleDocs = snapshot.docs.slice(0, safePageSize);
+
+    return {
+      items: visibleDocs.map((docSnapshot) => ({ id: docSnapshot.id, ...docSnapshot.data() }) as Despesa),
+      hasNextPage,
+      nextCursor: hasNextPage ? visibleDocs[visibleDocs.length - 1] ?? null : null,
+      pageSize: safePageSize,
+    };
   }
 
   async addDespesa(data: Partial<Despesa> & { parcelasPagas?: number }) {
@@ -116,11 +168,11 @@ export class DespesasRepository {
     );
 
     const snapshot = await getDocs(q);
-    const docsArr: any[] = [];
+    const docsArr: DespesaPendenteCartao[] = [];
     let total = 0;
 
     snapshot.forEach((d) => {
-      const dbData = d.data();
+      const dbData = d.data() as Despesa;
       docsArr.push({ id: d.id, ...dbData, ref: d.ref });
       total += Number(dbData.valor) || 0;
     });

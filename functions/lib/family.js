@@ -3,8 +3,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.removerMembroFamilia = exports.aceitarConviteFamilia = exports.enviarConviteFamilia = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
-// Inicialização não é necessária aqui se já foi feita no index.ts principal, 
-// mas usaremos admin.firestore() diretamente.
 exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError('unauthenticated', 'O usuário deve estar logado.');
@@ -103,10 +101,12 @@ exports.aceitarConviteFamilia = (0, https_1.onCall)(async (request) => {
         docs = snapshot.docs;
     }
     const batch = db.batch();
-    let lastInviteData = {};
+    let inviterName = '';
+    let inviterUid = '';
     docs.forEach((d) => {
         const invite = d.data();
-        lastInviteData = invite;
+        inviterName = invite.fromName;
+        inviterUid = invite.fromUid;
         const invitePerms = invite.permissions || {
             receitas: true,
             despesas: true,
@@ -128,8 +128,8 @@ exports.aceitarConviteFamilia = (0, https_1.onCall)(async (request) => {
     await batch.commit();
     return {
         accepted: true,
-        inviterName: lastInviteData.fromName,
-        inviterUid: lastInviteData.fromUid,
+        inviterName,
+        inviterUid,
     };
 });
 exports.removerMembroFamilia = (0, https_1.onCall)(async (request) => {
@@ -141,8 +141,8 @@ exports.removerMembroFamilia = (0, https_1.onCall)(async (request) => {
     const db = admin.firestore();
     if (isPending || uidMembro.includes('@')) {
         const userDoc = await db.collection('users').doc(uid).get();
-        const pendentes = userDoc.data()?.pendingInvites || [];
-        const novosPendentes = pendentes.filter((p) => p.email !== uidMembro);
+        const pendentes = (userDoc.data()?.pendingInvites || []);
+        const novosPendentes = pendentes.filter((pendingInvite) => pendingInvite.email !== uidMembro);
         await db.collection('users').doc(uid).update({
             pendingInvites: novosPendentes,
         });

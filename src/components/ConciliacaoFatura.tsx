@@ -5,6 +5,7 @@ import { Cartao, CartoesRepository } from '../services/db/CartoesRepository';
 import { toast } from 'react-hot-toast';
 import * as pdfjsLib from 'pdfjs-dist';
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 // Inicializa a instância do web worker de forma nativa e protegida pelo próprio compilador do Vite
 pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
@@ -23,9 +24,18 @@ interface LinhaFatura {
   matchDespesaId?: string; // ID da despesa local se casar
 }
 
+interface PdfExtractionConfig {
+  data: ArrayBuffer;
+  cMapUrl: string;
+  cMapPacked: boolean;
+  standardFontDataUrl: string;
+  password?: string;
+}
+
 export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) => {
   const { currentUser } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useDialogAccessibility(isOpen, onClose);
   
   const [loading, setLoading] = useState(false);
   const [linhasFatura, setLinhasFatura] = useState<LinhaFatura[]>([]);
@@ -47,7 +57,7 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
     setLoading(true);
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const pdfConfig: any = { 
+      const pdfConfig: PdfExtractionConfig = { 
         data: arrayBuffer,
         cMapUrl: 'https://unpkg.com/pdfjs-dist@5.6.205/cmaps/',
         cMapPacked: true,
@@ -64,14 +74,18 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const textContent = await page.getTextContent();
-        const pageText = textContent.items.map((item: any) => item.str).join(' ');
+        const pageText = textContent.items
+          .map((item) => ('str' in item ? item.str : ''))
+          .join(' ');
         fullText += pageText + '\n';
       }
       
       processarExtratoFatura(fullText);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      if (err.name === 'PasswordException' || (err.message && err.message.toLowerCase().includes('password'))) {
+      const errorName = err instanceof Error ? err.name : '';
+      const errorMessage = err instanceof Error ? err.message.toLowerCase() : '';
+      if (errorName === 'PasswordException' || errorMessage.includes('password')) {
         toast.error('Senha incorreta (ou ausente) para abrir este PDF.');
       } else {
         toast.error('Erro ao ler PDF. O arquivo pode estar corrompido ou ser inválido.');
@@ -210,7 +224,13 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
   return (
     <>
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[1100] transition-opacity" onClick={onClose} />
-      <div className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 bg-white rounded-3xl z-[1110] shadow-2xl flex flex-col md:w-[90vw] md:max-w-5xl md:max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="conciliacao-fatura-title"
+        className="fixed inset-4 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 bg-white rounded-3xl z-[1110] shadow-2xl flex flex-col md:w-[90vw] md:max-w-5xl md:max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-300"
+      >
         
         {/* HEADER */}
         <div className="p-6 border-b border-slate-100 flex items-center justify-between shadow-sm bg-white relative z-10">
@@ -219,7 +239,7 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
                 <i className="fa-solid fa-file-pdf"></i>
               </div>
               <div>
-                <h2 className="text-xl font-black text-slate-800">Conciliação Inteligente de Cartões</h2>
+                <h2 id="conciliacao-fatura-title" className="text-xl font-black text-slate-800">Conciliação Inteligente de Cartões</h2>
                 <p className="text-xs font-bold text-slate-400">Arraste a fatura do seu banco e nós conferimos tudo com o que você já registrou.</p>
               </div>
            </div>

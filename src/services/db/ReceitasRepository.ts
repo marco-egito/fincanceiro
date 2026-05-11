@@ -1,5 +1,20 @@
-import { collection, doc, query, where, orderBy, onSnapshot, writeBatch, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  QueryConstraint,
+  serverTimestamp,
+  startAfter,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import { db } from '../firebase';
+import { clampPageSize, PageRequest, PageResult } from './pagination';
 
 export interface Receita {
   id?: string;
@@ -28,22 +43,54 @@ export class ReceitasRepository {
     return collection(db, 'receitas');
   }
 
-  listenReceitas(start: string, end: string, userIds: string[], callback: (data: Receita[]) => void) {
-    let qOps: any[] = [where('userId', 'in', userIds)];
-    
-    if (start !== 'all' && end !== 'all') {
-       qOps.push(where('data', '>=', start));
-       qOps.push(where('data', '<=', end));
-    }
-    
-    qOps.push(orderBy('data', 'desc'));
+  private buildQueryConstraints(start: string, end: string, userIds: string[]): QueryConstraint[] {
+    const effectiveUserIds = userIds.length ? userIds : [this.userId];
+    const qOps: QueryConstraint[] = [where('userId', 'in', effectiveUserIds)];
 
-    const q = query(this.collectionRef, ...qOps);
+    if (start !== 'all' && end !== 'all') {
+      qOps.push(where('data', '>=', start));
+      qOps.push(where('data', '<=', end));
+    }
+
+    qOps.push(orderBy('data', 'desc'));
+    return qOps;
+  }
+
+  listenReceitas(start: string, end: string, userIds: string[], callback: (data: Receita[]) => void) {
+    const q = query(this.collectionRef, ...this.buildQueryConstraints(start, end, userIds));
 
     return onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Receita);
       callback(data);
     });
+  }
+
+  async getReceitasPage({
+    start,
+    end,
+    userIds,
+    pageSize,
+    cursor = null,
+  }: PageRequest): Promise<PageResult<Receita>> {
+    const safePageSize = clampPageSize(pageSize);
+    const qOps = [...this.buildQueryConstraints(start, end, userIds)];
+
+    if (cursor) {
+      qOps.push(startAfter(cursor));
+    }
+
+    qOps.push(limit(safePageSize + 1));
+
+    const snapshot = await getDocs(query(this.collectionRef, ...qOps));
+    const hasNextPage = snapshot.docs.length > safePageSize;
+    const visibleDocs = snapshot.docs.slice(0, safePageSize);
+
+    return {
+      items: visibleDocs.map((docSnapshot) => ({ id: docSnapshot.id, ...docSnapshot.data() }) as Receita),
+      hasNextPage,
+      nextCursor: hasNextPage ? visibleDocs[visibleDocs.length - 1] ?? null : null,
+      pageSize: safePageSize,
+    };
   }
 
   async addReceita(receita: Partial<Receita>) {

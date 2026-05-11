@@ -6,7 +6,7 @@ import { db } from '../services/firebase';
 import { InvestimentosRepository, Investimento } from '../services/db/InvestimentosRepository';
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
 import { EventosInvestimentoRepository, EventoInvestimento } from '../services/db/EventosInvestimentoRepository';
-import { FamilyRepository } from '../services/db/FamilyRepository';
+import { FamilyMember, FamilyRepository } from '../services/db/FamilyRepository';
 import { CaixinhasRepository, Caixinha } from '../services/db/CaixinhasRepository';
 import { ReceitasRepository } from '../services/db/ReceitasRepository';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts';
@@ -19,7 +19,7 @@ export const Investimentos = () => {
   const [investimentos, setInvestimentos] = useState<Investimento[]>([]);
   const [eventos, setEventos] = useState<EventoInvestimento[]>([]);
   const [caixinhas, setCaixinhas] = useState<Caixinha[]>([]);
-  const [membros, setMembros] = useState<any[]>([]);
+  const [membros, setMembros] = useState<FamilyMember[]>([]);
   const [filters, setFilters] = useState<FilterState | null>(null);
   
   // Modals state
@@ -264,6 +264,8 @@ export const Investimentos = () => {
   // Formatter for tooltips
   const currencyFormatter = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
   const percentageFormatter = (value: number) => `${value.toFixed(2)}%`;
+  const normalizeTooltipValue = (value: number | string | ReadonlyArray<string | number> | undefined) =>
+    Array.isArray(value) ? value[0] : value;
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -276,17 +278,17 @@ export const Investimentos = () => {
          document.getElementById('header-filters-portal')!
       )}
 
-      <nav className="flex flex-wrap gap-2 p-1 bg-slate-100/50 rounded-xl w-fit mb-6" aria-label="Tabs">
-        <button className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'aportes' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('aportes')}>Aportes</button>
-        <button className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'carteira' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('carteira')}>Carteira</button>
-        <button className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'eventos' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('eventos')}>Rendimentos</button>
-        <button className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'vendas' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('vendas')}>Vendas</button>
-        <button className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'evolucao' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('evolucao')}>Evolução</button>
+      <nav className="flex flex-wrap gap-2 p-1 bg-slate-100/50 rounded-xl w-fit mb-6" aria-label="Abas de investimentos" role="tablist">
+        <button id="tab-aportes-trigger" role="tab" aria-selected={activeTab === 'aportes'} aria-controls="tab-aportes" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'aportes' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('aportes')}>Aportes</button>
+        <button id="tab-carteira-trigger" role="tab" aria-selected={activeTab === 'carteira'} aria-controls="tab-carteira" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'carteira' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('carteira')}>Carteira</button>
+        <button id="tab-eventos-trigger" role="tab" aria-selected={activeTab === 'eventos'} aria-controls="tab-eventos" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'eventos' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('eventos')}>Rendimentos</button>
+        <button id="tab-vendas-trigger" role="tab" aria-selected={activeTab === 'vendas'} aria-controls="tab-vendas" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'vendas' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('vendas')}>Vendas</button>
+        <button id="tab-evolucao-trigger" role="tab" aria-selected={activeTab === 'evolucao'} aria-controls="tab-evolucao" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'evolucao' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('evolucao')}>Evolução</button>
       </nav>
 
       <div id="investimentos-sections" className="mt-6">
         
-        <section id="tab-aportes" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'aportes' ? 'active' : 'hidden'}`}>
+        <section id="tab-aportes" role="tabpanel" aria-labelledby="tab-aportes-trigger" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'aportes' ? 'active' : 'hidden'}`}>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-blue-500">
               <p className="text-gray-400 text-[10px] font-bold uppercase mb-1">Total Aplicado</p>
@@ -343,7 +345,7 @@ export const Investimentos = () => {
         </section>
 
         {/* CARTEIRA */}
-        <section id="tab-carteira" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'carteira' ? 'active' : 'hidden'}`}>
+        <section id="tab-carteira" role="tabpanel" aria-labelledby="tab-carteira-trigger" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'carteira' ? 'active' : 'hidden'}`}>
            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:grid-cols-4">
               <div className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-blue-600">
                 <p className="text-gray-400 text-[10px] font-bold uppercase mb-1">Patrimônio Atual</p>
@@ -495,7 +497,7 @@ export const Investimentos = () => {
         </section>
 
         {/* RENDIMENTOS */}
-        <section id="tab-eventos" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'eventos' ? 'active' : 'hidden'}`}>
+        <section id="tab-eventos" role="tabpanel" aria-labelledby="tab-eventos-trigger" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'eventos' ? 'active' : 'hidden'}`}>
             <div className="card bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-bold text-slate-700 text-sm uppercase">Histórico de Proventos</h3>
@@ -529,7 +531,7 @@ export const Investimentos = () => {
         </section>
 
         {/* VENDAS */}
-        <section id="tab-vendas" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'vendas' ? 'active' : 'hidden'}`}>
+        <section id="tab-vendas" role="tabpanel" aria-labelledby="tab-vendas-trigger" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'vendas' ? 'active' : 'hidden'}`}>
             <div className="card bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-bold text-slate-700 text-sm uppercase">Histórico de Saídas</h3>
@@ -561,7 +563,7 @@ export const Investimentos = () => {
         </section>
         
         {/* EVOLUCAO */}
-        <section id="tab-evolucao" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'evolucao' ? 'active' : 'hidden'}`}>
+        <section id="tab-evolucao" role="tabpanel" aria-labelledby="tab-evolucao-trigger" className={`tab-content animate-fade-in space-y-6 ${activeTab === 'evolucao' ? 'active' : 'hidden'}`}>
            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               
               {/* Patrimônio vs Aportes */}
@@ -580,7 +582,7 @@ export const Investimentos = () => {
                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                          <XAxis dataKey="name" tick={{fontSize: 10}} tickLine={false} axisLine={false} />
                          <YAxis tick={{fontSize: 10}} tickLine={false} axisLine={false} tickFormatter={(val) => val >= 1000 ? `${(val/1000)}k` : val} />
-                         <RechartsTooltip formatter={(value: any) => [currencyFormatter(Number(value) || 0), 'Total Aportado']} labelStyle={{fontSize: 12, fontWeight: 'bold'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+                         <RechartsTooltip formatter={(value: number | string | ReadonlyArray<string | number> | undefined) => [currencyFormatter(Number(normalizeTooltipValue(value)) || 0), 'Total Aportado']} labelStyle={{fontSize: 12, fontWeight: 'bold'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                          <Legend wrapperStyle={{fontSize: '11px', marginTop: '10px'}} />
                          <Area type="monotone" dataKey="Total Aportado" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorAporte)" />
                        </AreaChart>
@@ -599,7 +601,7 @@ export const Investimentos = () => {
                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                          <XAxis dataKey="name" tick={{fontSize: 10}} tickLine={false} axisLine={false} />
                          <YAxis tick={{fontSize: 10}} tickLine={false} axisLine={false} />
-                         <RechartsTooltip formatter={(value: any) => [currencyFormatter(Number(value) || 0), 'Proventos']} cursor={{fill: '#f1f5f9'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+                         <RechartsTooltip formatter={(value: number | string | ReadonlyArray<string | number> | undefined) => [currencyFormatter(Number(normalizeTooltipValue(value)) || 0), 'Proventos']} cursor={{fill: '#f1f5f9'}} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                          <Legend wrapperStyle={{fontSize: '11px', marginTop: '10px'}} />
                          <Bar dataKey="Proventos" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40} />
                        </BarChart>
@@ -620,7 +622,7 @@ export const Investimentos = () => {
                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                          </Pie>
-                         <RechartsTooltip formatter={(value: any) => currencyFormatter(Number(value) || 0)} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+                         <RechartsTooltip formatter={(value: number | string | ReadonlyArray<string | number> | undefined) => currencyFormatter(Number(normalizeTooltipValue(value)) || 0)} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                          <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{fontSize: '10px'}} />
                        </PieChart>
                     </ResponsiveContainer>
@@ -638,7 +640,7 @@ export const Investimentos = () => {
                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                          <XAxis dataKey="name" tick={{fontSize: 10}} tickLine={false} axisLine={false} />
                          <YAxis tick={{fontSize: 10}} tickLine={false} axisLine={false} tickFormatter={(val) => `${val}%`} />
-                         <RechartsTooltip formatter={(value: any) => percentageFormatter(Number(value) || 0)} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
+                         <RechartsTooltip formatter={(value: number | string | ReadonlyArray<string | number> | undefined) => percentageFormatter(Number(normalizeTooltipValue(value)) || 0)} contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                          <Legend wrapperStyle={{fontSize: '11px', marginTop: '10px'}} />
                          <Line type="monotone" dataKey="Rentabilidade" stroke="#8b5cf6" strokeWidth={2} dot={{r: 3, fill: '#8b5cf6'}} activeDot={{r: 5}} />
                        </LineChart>

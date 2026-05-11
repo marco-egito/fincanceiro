@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { TransactionModal } from '../components/TransactionModal';
 import { TableSkeleton } from '../components/Skeletons';
@@ -7,6 +7,40 @@ import { useAuth } from '../context/AuthContext';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
 import { formatIsoDateForDisplay } from '../utils/date';
+import { DEFAULT_PAGE_SIZE, PaginationCursor } from '../services/db/pagination';
+
+const buildReceitasDateRange = (filters: FilterState) => {
+  let start = 'all';
+  let end = 'all';
+
+  if (filters.month !== 'all') {
+    const year = Number(filters.year);
+    const monthIndex = Number(filters.month) - 1;
+    const dataStart = new Date(year, monthIndex, 1);
+    const dataEnd = new Date(year, monthIndex + 1, 0);
+
+    const formatStr = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+    start = formatStr(dataStart);
+    end = formatStr(dataEnd);
+  }
+
+  if (filters.month === 'all' && filters.year) {
+    start = `${filters.year}-01-01`;
+    end = `${filters.year}-12-31`;
+  }
+
+  return { start, end };
+};
+
+const buildReceitasFilterKey = (filters: FilterState | null) => {
+  if (!filters) {
+    return 'pending';
+  }
+
+  return `${filters.year}:${filters.month}:${filters.users.join(',')}`;
+};
 
 export const Receitas = () => {
   const { currentUser } = useAuth();
@@ -16,50 +50,82 @@ export const Receitas = () => {
   const [categorias, setCategorias] = useState<Record<string, CategoriaConfig>>({});
   const [filters, setFilters] = useState<FilterState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
+  const [hasNextPage, setHasNextPage] = useState(false);
+
+  const filterKey = buildReceitasFilterKey(filters);
+
   useEffect(() => {
-    if (!currentUser || !filters) return;
-    
-    setLoading(true);
-    // Buscar categorias em formato de dicionário para lookup rapido
     const unsubCat = AdminRepository.listenCategorias((cats) => {
-       const catMap = cats.reduce((acc, cat) => ({...acc, [cat.id]: cat}), {});
-       setCategorias(catMap);
+      const catMap = cats.reduce<Record<string, CategoriaConfig>>((acc, cat) => ({ ...acc, [cat.id]: cat }), {});
+      setCategorias(catMap);
     });
 
+    return () => unsubCat();
+  }, []);
+
+  useLayoutEffect(() => {
+    setPageIndex(0);
+    setPageCursors([null]);
+    setHasNextPage(false);
+  }, [currentUser?.uid, filterKey]);
+
+  useEffect(() => {
+    if (!currentUser || !filters) {
+      return;
+    }
+
+    let cancelled = false;
     const repo = new ReceitasRepository(currentUser.uid);
+    const { start, end } = buildReceitasDateRange(filters);
+    const users = filters.users.length ? filters.users : [currentUser.uid];
+    const cursor = pageCursors[pageIndex] ?? null;
 
-    let start = 'all';
-    let end = 'all';
+    setLoading(true);
 
-    if (filters.month !== 'all') {
-       const y = Number(filters.year);
-       const m = Number(filters.month) - 1;
-       const dataStart = new Date(y, m, 1);
-       const dataEnd = new Date(y, m + 1, 0); // Ultimo dia
+    repo
+      .getReceitasPage({
+        start,
+        end,
+        userIds: users,
+        pageSize: DEFAULT_PAGE_SIZE,
+        cursor,
+      })
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
 
-       const formatStr = (d: Date) => {
-          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-       }
-       start = formatStr(dataStart);
-       end = formatStr(dataEnd);
-    }
-    
-    if (filters.month === 'all' && filters.year) {
-       start = `${filters.year}-01-01`;
-       end = `${filters.year}-12-31`;
-    }
+        setReceitas(result.items);
+        setHasNextPage(result.hasNextPage);
+        setPageCursors((previous) => {
+          const nextCursors = previous.slice(0, pageIndex + 1);
+          if (result.hasNextPage && result.nextCursor) {
+            nextCursors[pageIndex + 1] = result.nextCursor;
+          }
+          return nextCursors;
+        });
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
 
-    const unsub = repo.listenReceitas(start, end, filters.users, (data) => {
-       setReceitas(data);
-       setLoading(false);
-    });
+        console.error('Erro ao carregar receitas paginadas:', error);
+        setReceitas([]);
+        setHasNextPage(false);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
     return () => {
-      unsub();
-      unsubCat();
+      cancelled = true;
     };
-  }, [currentUser, filters]);
+  }, [currentUser, filters, pageIndex]);
 
   const receitasFiltradas = receitas.filter(r => {
     if (!searchTerm) return true;
@@ -251,10 +317,36 @@ export const Receitas = () => {
           </div>
           
           <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-             <span className="text-xs font-bold text-slate-500">Mostrando {receitasFiltradas.length} registros</span>
+             <span className="text-xs font-bold text-slate-500">
+               P&aacute;gina {pageIndex + 1} • Mostrando {receitasFiltradas.length} de {receitas.length} registros desta p&aacute;gina
+             </span>
              <div className="flex gap-1">
-                <button className="px-3 py-1 text-xs font-bold bg-white border border-slate-200 text-slate-400 rounded-md shadow-sm opacity-50 cursor-not-allowed">Anterior</button>
-                <button className="px-3 py-1 text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-md shadow-sm">Próxima</button>
+                <button
+                  onClick={() => setPageIndex((current) => Math.max(current - 1, 0))}
+                  disabled={pageIndex === 0 || loading}
+                  className={`px-3 py-1 text-xs font-bold bg-white border rounded-md shadow-sm transition-colors ${
+                    pageIndex === 0 || loading
+                      ? 'border-slate-200 text-slate-400 opacity-50 cursor-not-allowed'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Anterior
+                </button>
+                <button
+                  onClick={() => {
+                    if (hasNextPage) {
+                      setPageIndex((current) => current + 1);
+                    }
+                  }}
+                  disabled={!hasNextPage || loading}
+                  className={`px-3 py-1 text-xs font-bold bg-white border rounded-md shadow-sm transition-colors ${
+                    !hasNextPage || loading
+                      ? 'border-slate-200 text-slate-400 opacity-50 cursor-not-allowed'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Pr&oacute;xima
+                </button>
              </div>
           </div>
         </div>

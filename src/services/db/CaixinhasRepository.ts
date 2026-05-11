@@ -1,5 +1,6 @@
 import { collection, doc, query, where, orderBy, onSnapshot, serverTimestamp, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { FirestoreTimestamp } from '../../types';
 
 export interface Caixinha {
   id?: string;
@@ -11,7 +12,7 @@ export interface Caixinha {
   prazo: string;
   cor?: string;
   icone?: string;
-  createdAt?: any;
+  createdAt?: FirestoreTimestamp;
 }
 
 export class CaixinhasRepository {

@@ -1,9 +1,14 @@
+import { buildImportFingerprint } from './importIdentity';
+
 export interface TransacaoImportada {
-  id: string; // Hash ou Identifier do Banco
+  id: string; // Identidade estável da linha importada
   data: string; // Formato YYYY-MM-DD
   valor: number; // Negativo (Despesa) ou Positivo (Receita)
   descricao: string; // Memo ou Título
   tipoOriginal: string; // ex: DEBIT, CREDIT
+  origem: 'ofx' | 'csv';
+  sourceRecordKey: string;
+  externalId?: string;
 }
 
 export const parseBancario = async (file: File): Promise<TransacaoImportada[]> => {
@@ -42,51 +47,87 @@ export const parseBancario = async (file: File): Promise<TransacaoImportada[]> =
   });
 };
 
-const parseOFX = (content: string): TransacaoImportada[] => {
-  // Arquivos OFX geralmente contém um cabeçalho chave=>valor antes do XML
-  const startIdx = content.indexOf('<OFX>');
+const createImportedTransaction = (
+  transaction: Omit<TransacaoImportada, 'id'>
+): TransacaoImportada => ({
+  ...transaction,
+  id: buildImportFingerprint(transaction),
+});
+
+const normalizeOfxToXml = (content: string): string => {
+  const startIdx = content.toUpperCase().indexOf('<OFX>');
   if (startIdx === -1) throw new Error("Tag <OFX> não encontrada. Arquivo inválido.");
-  
-  let xmlContent = content.substring(startIdx);
-  // O formato OFX 1.0 (SGML) às vezes não fecha as tags. 
-  // O regex abaixo forca o fechamento para que o DOMParser do DOM não engula elementos como texto bruto.
-  // Procura por tags sem tags filhas: <TAG>Texto
-  xmlContent = xmlContent.replace(/>\s*([^<>\n\r]+)/g, '>$1</$1_CLOSE>');
-  // Essa regex acima cria um </$1_CLOSE> temporário. Vamos limpar de forma mais segura usando DOMParser nativo frouxo se possível
-  
-  // Na verdade, a abordagem clássica de regex para extração OFX no Node é mais resiliente que o DOMParser
-  // Já que o arquivo é raw plain-text.
-  const regexTrn = /<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
-  const transacoes: TransacaoImportada[] = [];
-  
-  let match;
-  while ((match = regexTrn.exec(content)) !== null) {
-      const block = match[1];
-      
-      const typeMatch = block.match(/<TRNTYPE>([^<\n\r]+)/i);
-      const dataMatch = block.match(/<DTPOSTED>([^<\n\r]+)/i);
-      const valMatch = block.match(/<TRNAMT>([^<\n\r]+)/i);
-      const idMatch = block.match(/<FITID>([^<\n\r]+)/i);
-      const memoMatch = block.match(/<MEMO>([^<\n\r]+)/i);
-      const nameMatch = block.match(/<NAME>([^<\n\r]+)/i);
-      
-      if (!dataMatch || !valMatch) continue;
-      
-      const dtposted = dataMatch[1];
-      let data = dtposted.substring(0, 8); // 20231201
-      data = `${data.substring(0, 4)}-${data.substring(4, 6)}-${data.substring(6, 8)}`;
-      
-      const strVal = valMatch[1].replace(',', '.');
-      const val = parseFloat(strVal);
-      
-      transacoes.push({
-          id: idMatch ? idMatch[1] : Math.random().toString(),
-          data: data,
-          valor: val,
-          descricao: (memoMatch ? memoMatch[1] : (nameMatch ? nameMatch[1] : '')).trim(),
-          tipoOriginal: typeMatch ? typeMatch[1] : 'UNKNOWN'
-      });
+
+  const ofxBody = content.substring(startIdx).replace(/\r/g, '');
+
+  return ofxBody.replace(
+    /<([A-Z0-9_.:-]+)>([^<\n\r]+)/gi,
+    (_match, tagName: string, rawValue: string) => {
+      const sanitizedValue = rawValue
+        .trim()
+        .replace(/&(?!(amp|lt|gt|quot|apos);)/gi, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      return `<${tagName}>${sanitizedValue}</${tagName}>`;
+    }
+  );
+};
+
+const getXmlNodeText = (element: Element, tagName: string): string => {
+  const node = element.getElementsByTagName(tagName)[0];
+  return node?.textContent?.trim() || '';
+};
+
+const normalizeOfxDate = (value: string): string => {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+
+  if (digits.length !== 8) {
+    return '';
   }
+
+  return `${digits.substring(0, 4)}-${digits.substring(4, 6)}-${digits.substring(6, 8)}`;
+};
+
+const parseOFX = (content: string): TransacaoImportada[] => {
+  const xmlContent = normalizeOfxToXml(content);
+  const xmlDoc = new DOMParser().parseFromString(xmlContent, 'application/xml');
+  const parserError = xmlDoc.getElementsByTagName('parsererror')[0];
+
+  if (parserError) {
+    throw new Error('Não foi possível interpretar o OFX enviado.');
+  }
+
+  const statementNodes = Array.from(xmlDoc.getElementsByTagName('STMTTRN'));
+  const transacoes: TransacaoImportada[] = [];
+
+  statementNodes.forEach((statementNode, index) => {
+      const data = normalizeOfxDate(getXmlNodeText(statementNode, 'DTPOSTED'));
+      const rawValue = getXmlNodeText(statementNode, 'TRNAMT').replace(',', '.');
+      const valor = parseFloat(rawValue);
+      const externalId = getXmlNodeText(statementNode, 'FITID');
+      const tipoOriginal = getXmlNodeText(statementNode, 'TRNTYPE') || 'UNKNOWN';
+      const descricao =
+        getXmlNodeText(statementNode, 'MEMO') ||
+        getXmlNodeText(statementNode, 'NAME') ||
+        tipoOriginal;
+
+      if (!data || Number.isNaN(valor)) {
+        return;
+      }
+
+      transacoes.push(
+        createImportedTransaction({
+          data,
+          valor,
+          descricao: descricao.trim(),
+          tipoOriginal,
+          origem: 'ofx',
+          sourceRecordKey: externalId || `stmt-${index + 1}`,
+          externalId: externalId || undefined,
+        })
+      );
+  });
   
   return transacoes.sort((a,b) => b.data.localeCompare(a.data));
 };
@@ -128,13 +169,16 @@ const parseCSV = (content: string): TransacaoImportada[] => {
       const val = parseFloat(valStr.replace(/\./g, "").replace(',', '.'));
       if (isNaN(val)) continue;
       
-      transacoes.push({
-          id: `csv-${i}-${Date.now()}`,
+      transacoes.push(
+        createImportedTransaction({
           data: dateStr,
           valor: val,
           descricao: descStr,
-          tipoOriginal: val < 0 ? 'DEBIT' : 'CREDIT'
-      });
+          tipoOriginal: val < 0 ? 'DEBIT' : 'CREDIT',
+          origem: 'csv',
+          sourceRecordKey: `line-${i}`,
+        })
+      );
   }
   
   return transacoes.sort((a,b) => b.data.localeCompare(a.data));

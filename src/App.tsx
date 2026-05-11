@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
@@ -11,10 +11,36 @@ import { Despesas } from './pages/Despesas';
 import { Receitas } from './pages/Receitas';
 import { Cartoes } from './pages/Cartoes';
 import { Investimentos } from './pages/Investimentos';
+import { ErrorBoundary, RouteErrorFallback } from './components/ErrorBoundary';
 
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const { currentUser } = useAuth();
   return currentUser ? <>{children}</> : <Navigate to="/login" replace />;
+};
+
+const RouteScreenBoundary = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) => {
+  const location = useLocation();
+
+  return (
+    <ErrorBoundary
+      resetKeys={[location.pathname]}
+      fallbackRender={({ resetErrorBoundary }) => (
+        <RouteErrorFallback
+          title={title}
+          message="Esta área encontrou um problema inesperado, mas o restante do aplicativo segue protegido."
+          onRetry={resetErrorBoundary}
+        />
+      )}
+    >
+      {children}
+    </ErrorBoundary>
+  );
 };
 
 const App = () => {
@@ -23,16 +49,16 @@ const App = () => {
       <BrowserRouter>
         <Toaster position="top-right" toastOptions={{ duration: 4000, style: { borderRadius: '16px', background: '#333', color: '#fff' } }} />
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<RouteScreenBoundary title="Erro na tela de login"><Login /></RouteScreenBoundary>} />
           
-          <Route element={<PrivateRoute><MainLayout /></PrivateRoute>}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/admin" element={<ConfiguracoesMain />} />
-            <Route path="/configuracoes" element={<Configuracoes />} />
-            <Route path="/despesas" element={<Despesas />} />
-            <Route path="/receitas" element={<Receitas />} />
-            <Route path="/cartoes" element={<Cartoes />} />
-            <Route path="/investimentos" element={<Investimentos />} />
+          <Route element={<RouteScreenBoundary title="Erro na navegação principal"><PrivateRoute><MainLayout /></PrivateRoute></RouteScreenBoundary>}>
+            <Route path="/dashboard" element={<RouteScreenBoundary title="Erro no dashboard"><Dashboard /></RouteScreenBoundary>} />
+            <Route path="/admin" element={<RouteScreenBoundary title="Erro nas configurações administrativas"><ConfiguracoesMain /></RouteScreenBoundary>} />
+            <Route path="/configuracoes" element={<RouteScreenBoundary title="Erro nas configurações"><Configuracoes /></RouteScreenBoundary>} />
+            <Route path="/despesas" element={<RouteScreenBoundary title="Erro na tela de despesas"><Despesas /></RouteScreenBoundary>} />
+            <Route path="/receitas" element={<RouteScreenBoundary title="Erro na tela de receitas"><Receitas /></RouteScreenBoundary>} />
+            <Route path="/cartoes" element={<RouteScreenBoundary title="Erro na tela de cartões"><Cartoes /></RouteScreenBoundary>} />
+            <Route path="/investimentos" element={<RouteScreenBoundary title="Erro na tela de investimentos"><Investimentos /></RouteScreenBoundary>} />
           </Route>
           
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

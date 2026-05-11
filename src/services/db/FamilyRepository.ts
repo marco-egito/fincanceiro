@@ -10,6 +10,20 @@ export interface FamilyMember {
   photoURL?: string | null;
 }
 
+interface FamilyUserSnapshot {
+  name?: string;
+  email?: string;
+  photoURL?: string | null;
+  connectedMembers?: string[];
+  familyRoles?: Record<string, string>;
+  pendingInvites?: PendingInvite[];
+}
+
+interface PendingInvite {
+  email: string;
+  role: string;
+}
+
 export class FamilyRepository {
   private currentUid: string;
 
@@ -26,7 +40,7 @@ export class FamilyRepository {
         return [{ uid: this.currentUid, name: 'Eu', role: 'Você', status: 'me' }];
     }
     
-    const data = userDoc.data();
+    const data = userDoc.data() as FamilyUserSnapshot;
 
     const ids = data?.connectedMembers || [];
     const roles = data?.familyRoles || {};
@@ -49,7 +63,7 @@ export class FamilyRepository {
       membrosReais = snap.docs
         .filter((d) => d.id !== this.currentUid)
         .map((d) => {
-          const dData = d.data();
+          const dData = d.data() as FamilyUserSnapshot;
           return {
             uid: d.id,
             name: dData.name || 'Familiar',
@@ -61,11 +75,11 @@ export class FamilyRepository {
         });
     }
 
-    const membrosPendentes: FamilyMember[] = pending.map((p: any) => ({
-      uid: p.email, // using email as ID since they are not registered yet
+    const membrosPendentes: FamilyMember[] = pending.map((pendingInvite) => ({
+      uid: pendingInvite.email, // using email as ID since they are not registered yet
       name: 'Convidado (Pendente)',
-      email: p.email,
-      role: p.role,
+      email: pendingInvite.email,
+      role: pendingInvite.role,
       status: 'pendente',
       photoURL: null,
     }));

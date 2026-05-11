@@ -10,6 +10,7 @@ import { CartoesRepository, Cartao } from '../services/db/CartoesRepository';
 import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { useAuth } from '../context/AuthContext';
 import { todayIsoDate } from '../utils/date';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 const transactionSchema = z.object({
   valor: z.string().min(1, 'Valor é obrigatório'),
@@ -31,6 +32,7 @@ export interface TransactionModalProps {
 export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProps) => {
   const { currentUser } = useAuth();
   const workspaceId = currentUser?.uid; 
+  const dialogRef = useDialogAccessibility(isOpen, onClose);
 
   const [loading, setLoading] = useState(false);
   const [categorias, setCategorias] = useState<CategoriaConfig[]>([]);
@@ -130,10 +132,16 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
     <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={onClose}></div>
 
-      <div className="relative bg-white w-full max-w-lg rounded-[2rem] shadow-2xl p-6 mx-4 md:p-8 animate-in zoom-in-95 duration-200">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transaction-modal-title"
+        className="relative bg-white w-full max-w-lg rounded-[2rem] shadow-2xl p-6 mx-4 md:p-8 animate-in zoom-in-95 duration-200"
+      >
         
         <div className="flex items-center justify-between mb-8">
-           <h2 className="text-2xl font-black text-slate-800 tracking-tight">
+           <h2 id="transaction-modal-title" className="text-2xl font-black text-slate-800 tracking-tight">
              Nova {isDespesa ? 'Despesa' : 'Receita'}
            </h2>
            <button onClick={onClose} className="w-10 h-10 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 flex items-center justify-center transition-colors">

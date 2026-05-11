@@ -8,6 +8,11 @@ import { ConfigRepository } from '../services/db/ConfigRepository';
 import { Joyride, STATUS, EVENTS, ACTIONS } from 'react-joyride';
 import type { Step, EventData } from 'react-joyride';
 
+interface MainLayoutUserData {
+  nome?: string;
+  photoURL?: string;
+}
+
 const TOUR_STEPS: Step[] = [
   { target: '#tour-assistente', content: 'Assistente de Finanças tira insights preciosos! Ele analisa seus lançamentos e avisa: "Atenção: Você já comprometeu 100% da sua renda este período. Segure os gastos!"', skipBeacon: true, placement: 'bottom' },
   { target: '#tour-cards', content: 'Toda página de Início traz esses Cards. Eles resumem quanto você ganhou, gastou, se tem saldo livre e quais faturas estão pendentes no mês filtrado.', skipBeacon: true, placement: 'bottom' },
@@ -32,7 +37,7 @@ const MainLayout = () => {
 
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isQuickAddOpen, setQuickAddOpen] = useState(false);
-  const [userData, setUserData] = useState<any>(null);
+  const [userData, setUserData] = useState<MainLayoutUserData | null>(null);
 
   // Tutorial state
   const [showTutorial, setShowTutorial] = useState(false);
@@ -45,7 +50,7 @@ const MainLayout = () => {
     if (!currentUser) return;
     const unsub = onSnapshot(doc(db, 'users', currentUser.uid), (docObj) => {
       if (docObj.exists()) {
-        setUserData(docObj.data());
+        setUserData(docObj.data() as MainLayoutUserData);
       }
     });
 
@@ -161,6 +166,8 @@ const MainLayout = () => {
   };
 
   const pageInfo = getPageInfo();
+  const displayName = userData?.nome || currentUser?.displayName || 'Usuário';
+  const avatarSrc = userData?.photoURL || currentUser?.photoURL || undefined;
 
   return (
     <div id="app-container">
@@ -183,16 +190,16 @@ const MainLayout = () => {
           <div id="user-profile-btn" className="header-user-profile flex items-center gap-3 bg-white/10 pl-4 pr-1.5 py-1.5 rounded-xl sm:rounded-2xl border border-white/10 shadow-sm cursor-pointer hover:bg-white/20 transition-all shrink-0">
             <div className="flex flex-col text-right">
               <span className="text-xs font-black text-white whitespace-nowrap">
-                {getFirstAndLastName(userData?.nome || currentUser?.displayName)}
+                {getFirstAndLastName(displayName)}
               </span>
               <span className="text-[9px] font-bold text-white/60">Meu Perfil</span>
             </div>
             <div className="user-avatar w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white text-[#3F4D46] flex items-center justify-center font-black text-sm overflow-hidden ring-2 ring-white/20 shadow-sm shrink-0">
-              {(userData?.photoURL || currentUser?.photoURL) ? (
-                <img src={userData?.photoURL || currentUser?.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+              {avatarSrc ? (
+                <img src={avatarSrc} alt="Avatar" className="w-full h-full object-cover" />
               ) : (
                 <span className="user-initials">
-                  {(userData?.nome || currentUser?.displayName) ? (userData?.nome || currentUser?.displayName).substring(0, 2).toUpperCase() : '--'}
+                  {displayName ? displayName.substring(0, 2).toUpperCase() : '--'}
                 </span>
               )}
             </div>

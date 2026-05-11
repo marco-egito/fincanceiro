@@ -4,6 +4,20 @@ import * as admin from 'firebase-admin';
 // Inicialização não é necessária aqui se já foi feita no index.ts principal, 
 // mas usaremos admin.firestore() diretamente.
 
+interface PendingInviteRecord {
+  email: string;
+  role: string;
+  date?: string;
+}
+
+interface InviteRecord {
+  fromUid: string;
+  fromName: string;
+  role: string;
+  permissions?: Record<string, boolean>;
+  toEmail: string;
+}
+
 export const enviarConviteFamilia = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'O usuário deve estar logado.');
@@ -128,11 +142,13 @@ export const aceitarConviteFamilia = onCall(async (request) => {
   }
 
   const batch = db.batch();
-  let lastInviteData: any = {};
+  let inviterName = '';
+  let inviterUid = '';
 
   docs.forEach((d) => {
-    const invite = d.data();
-    lastInviteData = invite;
+    const invite = d.data() as InviteRecord;
+    inviterName = invite.fromName;
+    inviterUid = invite.fromUid;
 
     const invitePerms = invite.permissions || {
       receitas: true,
@@ -160,8 +176,8 @@ export const aceitarConviteFamilia = onCall(async (request) => {
 
   return {
     accepted: true,
-    inviterName: lastInviteData.fromName,
-    inviterUid: lastInviteData.fromUid,
+    inviterName,
+    inviterUid,
   };
 });
 
@@ -176,8 +192,8 @@ export const removerMembroFamilia = onCall(async (request) => {
 
   if (isPending || uidMembro.includes('@')) {
     const userDoc = await db.collection('users').doc(uid).get();
-    const pendentes = userDoc.data()?.pendingInvites || [];
-    const novosPendentes = pendentes.filter((p: any) => p.email !== uidMembro);
+    const pendentes = (userDoc.data()?.pendingInvites || []) as PendingInviteRecord[];
+    const novosPendentes = pendentes.filter((pendingInvite) => pendingInvite.email !== uidMembro);
     
     await db.collection('users').doc(uid).update({
       pendingInvites: novosPendentes,

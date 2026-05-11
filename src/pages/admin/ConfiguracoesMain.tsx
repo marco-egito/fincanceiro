@@ -103,7 +103,14 @@ const TabProfile = () => {
     setSaving(true);
     try {
       await updateProfile(currentUser, { displayName: profileName });
-      const updateData: any = {
+      const updateData: {
+        name: string;
+        profession: string;
+        phone: string;
+        city: string;
+        state: string;
+        photoURL?: string;
+      } = {
         name: profileName,
         profession: profileProfession,
         phone: profilePhone,
@@ -113,8 +120,9 @@ const TabProfile = () => {
       if (photoURL) updateData.photoURL = photoURL;
       await updateDoc(doc(db, 'users', currentUser.uid), updateData);
       toast.success('Perfil salvo com sucesso!');
-    } catch (error: any) {
-      toast.error('Erro ao salvar: ' + error.message);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido ao salvar perfil.';
+      toast.error('Erro ao salvar: ' + errorMessage);
     }
     setSaving(false);
   };
@@ -232,8 +240,9 @@ const TabFinancial = () => {
       });
 
       toast.success('Metas financeiras salvas!');
-    } catch (error: any) {
-      toast.error('Erro ao salvar metas: ' + error.message);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido ao salvar metas.';
+      toast.error('Erro ao salvar metas: ' + errorMessage);
     }
     setSaving(false);
   };
@@ -779,8 +788,9 @@ const TabAccounts = () => {
            const file = e.target.files[0];
            const trans = await parseBancario(file);
            setParsedData(trans);
-        } catch(err: any) {
-           toast.error(err.message || 'Erro ao ler arquivo.');
+        } catch(err: unknown) {
+           const errorMessage = err instanceof Error ? err.message : 'Erro ao ler arquivo.';
+           toast.error(errorMessage);
         }
         e.target.value = '';
      }
@@ -911,9 +921,13 @@ const TabAccounts = () => {
          <ImportadorModal 
             transacoes={parsedData} 
             onClose={() => setParsedData(null)} 
-            onImportComplete={() => {
+            onImportComplete={({ importedCount, duplicateCount }) => {
                setParsedData(null);
-               toast.success("Importação concluída com sucesso!");
+               toast.success(
+                 duplicateCount > 0
+                   ? `Importação concluída: ${importedCount} novas e ${duplicateCount} duplicadas ignoradas.`
+                   : `Importação concluída com ${importedCount} transações novas.`
+               );
             }} 
          />
       )}
@@ -952,7 +966,7 @@ const TabNotifications = () => {
         notifyResumo,
       });
       toast.success('Preferências salvas!');
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('Erro ao salvar notificações.');
     }
     setSaving(false);
@@ -1038,8 +1052,9 @@ const TabSecurity = () => {
       await deleteUser(currentUser);
       toast.success('Conta excluída.');
       window.location.reload();
-    } catch (error: any) {
-      toast.error('Erro ao excluir: ' + error.message);
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido ao excluir conta.';
+      toast.error('Erro ao excluir: ' + errorMessage);
     }
     setDeleting(false);
   };

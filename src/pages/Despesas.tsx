@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { TableSkeleton } from '../components/Skeletons';
 import { DespesasRepository, Despesa } from '../services/db/DespesasRepository';
@@ -7,6 +7,40 @@ import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
 import { ConciliacaoFatura } from '../components/ConciliacaoFatura';
 import { formatIsoDateForDisplay } from '../utils/date';
+import { DEFAULT_PAGE_SIZE, PaginationCursor } from '../services/db/pagination';
+
+const buildDespesasDateRange = (filters: FilterState) => {
+  let start = 'all';
+  let end = 'all';
+
+  if (filters.month !== 'all') {
+    const year = Number(filters.year);
+    const monthIndex = Number(filters.month) - 1;
+    const dataStart = new Date(year, monthIndex, 1);
+    const dataEnd = new Date(year, monthIndex + 1, 0);
+
+    const formatStr = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+    start = formatStr(dataStart);
+    end = formatStr(dataEnd);
+  }
+
+  if (filters.month === 'all' && filters.year) {
+    start = `${filters.year}-01-01`;
+    end = `${filters.year}-12-31`;
+  }
+
+  return { start, end };
+};
+
+const buildDespesasFilterKey = (filters: FilterState | null, fallbackUserId?: string) => {
+  if (!filters) {
+    return `fallback:${fallbackUserId ?? 'anon'}`;
+  }
+
+  return `${filters.year}:${filters.month}:${filters.users.join(',')}`;
+};
 
 export const Despesas = () => {
   const { currentUser } = useAuth();
@@ -15,60 +49,88 @@ export const Despesas = () => {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<FilterState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
+  const [hasNextPage, setHasNextPage] = useState(false);
 
   // Modal States
   const [isModalDespesaOpen, setModalDespesaOpen] = useState(false);
   const [isModalFaturaOpen, setModalFaturaOpen] = useState(false);
   const [isModalConciliarOpen, setModalConciliarOpen] = useState(false);
   const [categorias, setCategorias] = useState<Record<string, CategoriaConfig>>({});
+  const filterKey = buildDespesasFilterKey(filters, currentUser?.uid);
   
   useEffect(() => {
-    if (!currentUser) return;
-    
-    const activeFilters = filters || { month: 'all', year: new Date().getFullYear().toString(), users: [currentUser.uid] };
-    
-    setLoading(true);
-    // Buscar categorias em formato de dicionário para lookup rapido
     const unsubCat = AdminRepository.listenCategorias((cats) => {
-       const catMap = cats.reduce((acc, cat) => ({...acc, [cat.id]: cat}), {});
-       setCategorias(catMap);
+      const catMap = cats.reduce<Record<string, CategoriaConfig>>((acc, cat) => ({ ...acc, [cat.id]: cat }), {});
+      setCategorias(catMap);
     });
 
-    const repo = new DespesasRepository(currentUser.uid);
+    return () => unsubCat();
+  }, []);
 
-    let start = 'all';
-    let end = 'all';
+  useLayoutEffect(() => {
+    setPageIndex(0);
+    setPageCursors([null]);
+    setHasNextPage(false);
+  }, [currentUser?.uid, filterKey]);
 
-    if (activeFilters.month !== 'all') {
-       const y = Number(activeFilters.year);
-       const m = Number(activeFilters.month) - 1;
-       const dataStart = new Date(y, m, 1);
-       const dataEnd = new Date(y, m + 1, 0); // Ultimo dia
-
-       const formatStr = (d: Date) => {
-          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-       }
-       start = formatStr(dataStart);
-       end = formatStr(dataEnd);
-    } // else, limit to year maybe? No, 'all' means all records. Or we restrict it to just year?
-    // Wait, if month is 'all', does it mean ALL IN THAT YEAR? 
-    // Yes! Original project treated 'Todos os Meses' + '2026' as getting all of 2026.
-    
-    if (activeFilters.month === 'all' && activeFilters.year) {
-       start = `${activeFilters.year}-01-01`;
-       end = `${activeFilters.year}-12-31`;
+  useEffect(() => {
+    if (!currentUser) {
+      return;
     }
 
-    const unsub = repo.listenDespesas(start, end, activeFilters.users.length ? activeFilters.users : [currentUser.uid], (data) => {
-       setDespesas(data);
-       setLoading(false);
-    });
+    let cancelled = false;
+    const activeFilters = filters || { month: 'all', year: new Date().getFullYear().toString(), users: [currentUser.uid] };
+    const repo = new DespesasRepository(currentUser.uid);
+    const { start, end } = buildDespesasDateRange(activeFilters);
+    const users = activeFilters.users.length ? activeFilters.users : [currentUser.uid];
+    const cursor = pageCursors[pageIndex] ?? null;
+
+    setLoading(true);
+
+    repo
+      .getDespesasPage({
+        start,
+        end,
+        userIds: users,
+        pageSize: DEFAULT_PAGE_SIZE,
+        cursor,
+      })
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+
+        setDespesas(result.items);
+        setHasNextPage(result.hasNextPage);
+        setPageCursors((previous) => {
+          const nextCursors = previous.slice(0, pageIndex + 1);
+          if (result.hasNextPage && result.nextCursor) {
+            nextCursors[pageIndex + 1] = result.nextCursor;
+          }
+          return nextCursors;
+        });
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+
+        console.error('Erro ao carregar despesas paginadas:', error);
+        setDespesas([]);
+        setHasNextPage(false);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
     return () => {
-      unsub();
-      unsubCat();
+      cancelled = true;
     };
-  }, [currentUser, filters]);
+  }, [currentUser, filters, pageIndex]);
 
   const despesasFiltradas = despesas.filter(d => {
     if (!searchTerm) return true;
@@ -262,10 +324,36 @@ export const Despesas = () => {
           </div>
           
           <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-             <span className="text-xs font-bold text-slate-500">Mostrando {despesasFiltradas.length} registros</span>
+             <span className="text-xs font-bold text-slate-500">
+               P&aacute;gina {pageIndex + 1} • Mostrando {despesasFiltradas.length} de {despesas.length} registros desta p&aacute;gina
+             </span>
              <div className="flex gap-1">
-                <button className="px-3 py-1 text-xs font-bold bg-white border border-slate-200 text-slate-400 rounded-md shadow-sm opacity-50 cursor-not-allowed">Anterior</button>
-                <button className="px-3 py-1 text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-md shadow-sm">Próxima</button>
+                <button
+                  onClick={() => setPageIndex((current) => Math.max(current - 1, 0))}
+                  disabled={pageIndex === 0 || loading}
+                  className={`px-3 py-1 text-xs font-bold bg-white border rounded-md shadow-sm transition-colors ${
+                    pageIndex === 0 || loading
+                      ? 'border-slate-200 text-slate-400 opacity-50 cursor-not-allowed'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Anterior
+                </button>
+                <button
+                  onClick={() => {
+                    if (hasNextPage) {
+                      setPageIndex((current) => current + 1);
+                    }
+                  }}
+                  disabled={!hasNextPage || loading}
+                  className={`px-3 py-1 text-xs font-bold bg-white border rounded-md shadow-sm transition-colors ${
+                    !hasNextPage || loading
+                      ? 'border-slate-200 text-slate-400 opacity-50 cursor-not-allowed'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Pr&oacute;xima
+                </button>
              </div>
           </div>
         </div>

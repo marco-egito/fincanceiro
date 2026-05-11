@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -7,6 +8,7 @@ interface QuickAddModalProps {
 
 export const QuickAddModal = ({ isOpen, onClose }: QuickAddModalProps) => {
   const navigate = useNavigate();
+  const dialogRef = useDialogAccessibility(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -17,12 +19,18 @@ export const QuickAddModal = ({ isOpen, onClose }: QuickAddModalProps) => {
         onClick={onClose}
       />
       
-      <div className="fixed bottom-0 left-0 right-0 sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2 bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:w-full sm:max-w-md z-[1110] shadow-2xl animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:fade-in sm:zoom-in-95 duration-200">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-add-title"
+        className="fixed bottom-0 left-0 right-0 sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2 bg-white rounded-t-3xl sm:rounded-3xl p-6 sm:w-full sm:max-w-md z-[1110] shadow-2xl animate-in slide-in-from-bottom sm:slide-in-from-bottom-0 sm:fade-in sm:zoom-in-95 duration-200"
+      >
         
         <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6 sm:hidden" />
         
         <div className="text-center mb-6">
-          <h2 className="text-2xl font-black text-slate-800">Novo Registro</h2>
+          <h2 id="quick-add-title" className="text-2xl font-black text-slate-800">Novo Registro</h2>
           <p className="text-sm font-bold text-slate-500 mt-1">O que você gostaria de anotar agora?</p>
         </div>
 
