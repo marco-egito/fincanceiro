@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.removerMembroFamilia = exports.aceitarConviteFamilia = exports.enviarConviteFamilia = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
+const firestore_1 = require("firebase-admin/firestore");
 exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError('unauthenticated', 'O usuário deve estar logado.');
@@ -16,7 +17,7 @@ exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
     if (normalizedEmail === String(request.auth.token.email || '').trim().toLowerCase()) {
         throw new https_1.HttpsError('invalid-argument', 'Auto-convite inválido.');
     }
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)('financeiro-db');
     // Buscar usuário atual para pegar o nome
     const userDoc = await db.collection('users').doc(uid).get();
     const userName = userDoc.data()?.name || 'Alguém';
@@ -78,7 +79,7 @@ exports.aceitarConviteFamilia = (0, https_1.onCall)(async (request) => {
     }
     const userEmail = request.auth.token.email;
     const userUid = request.auth.uid;
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)('financeiro-db');
     const inviteId = typeof request.data?.inviteId === 'string' ? request.data.inviteId : '';
     const normalizedEmail = String(userEmail || '').trim().toLowerCase();
     let docs = [];
@@ -138,7 +139,7 @@ exports.removerMembroFamilia = (0, https_1.onCall)(async (request) => {
     }
     const { uidMembro, isPending } = request.data;
     const uid = request.auth.uid;
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)('financeiro-db');
     if (isPending || uidMembro.includes('@')) {
         const userDoc = await db.collection('users').doc(uid).get();
         const pendentes = (userDoc.data()?.pendingInvites || []);

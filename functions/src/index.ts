@@ -5,6 +5,7 @@ import {
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import * as nodemailer from 'nodemailer';
 
 // Inicializa o Admin SDK
@@ -35,8 +36,8 @@ function getTransporter() {
 /**
  * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
  */
-export const enviarEmailConviteApp = onDocumentCreated(
-  {
+export const enviarEmailConviteApp = onDocumentCreated({
+    database: 'financeiro-db',
     document: 'invites/{inviteId}',
     secrets: [inviteEmailUser, inviteEmailPass],
   },
@@ -98,8 +99,8 @@ export const enviarEmailConviteApp = onDocumentCreated(
  * FUNÇÃO 2: Notifica a família quando um usuário exclui sua conta
  * Gatilho: Quando o documento na coleção 'users' é removido
  */
-export const notificarExclusaoFamilia = onDocumentDeleted(
-  {
+export const notificarExclusaoFamilia = onDocumentDeleted({
+    database: 'financeiro-db',
     document: 'users/{userId}',
     secrets: [inviteEmailUser, inviteEmailPass],
   },
@@ -125,7 +126,7 @@ export const notificarExclusaoFamilia = onDocumentDeleted(
         (uid) => uid !== event.params.userId
       );
       const membersPromises = memberIds.map((uid) =>
-        admin.firestore().collection('users').doc(uid).get()
+        getFirestore('financeiro-db').collection('users').doc(uid).get()
       );
 
       const memberSnaps = await Promise.all(membersPromises);

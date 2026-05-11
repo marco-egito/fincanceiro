@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -109,7 +110,7 @@ async function assertUserHasFamilyAccess(
     return true;
   }
 
-  const ownerDoc = await admin.firestore().collection('users').doc(ownerUserId).get();
+  const ownerDoc = await getFirestore('financeiro-db').collection('users').doc(ownerUserId).get();
   const connectedMembers = ownerDoc.data()?.connectedMembers || [];
   return Array.isArray(connectedMembers) && connectedMembers.includes(authUid);
 }
@@ -190,7 +191,7 @@ export const obterResumoDashboard = onCall(async (request) => {
   }
 
   const accessibleUserIds = await getAccessibleUserIds(auth.uid, requestedUserIds);
-  const db = admin.firestore();
+  const db = getFirestore('financeiro-db');
   const range = buildDashboardRange(year, month);
 
   const receitasQuery = db

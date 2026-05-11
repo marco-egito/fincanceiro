@@ -1,8 +1,9 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 // Inicialização não é necessária aqui se já foi feita no index.ts principal, 
-// mas usaremos admin.firestore() diretamente.
+// mas usaremos getFirestore('financeiro-db') diretamente.
 
 interface PendingInviteRecord {
   email: string;
@@ -35,7 +36,7 @@ export const enviarConviteFamilia = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'Auto-convite inválido.');
   }
 
-  const db = admin.firestore();
+  const db = getFirestore('financeiro-db');
   
   // Buscar usuário atual para pegar o nome
   const userDoc = await db.collection('users').doc(uid).get();
@@ -112,7 +113,7 @@ export const aceitarConviteFamilia = onCall(async (request) => {
 
   const userEmail = request.auth.token.email;
   const userUid = request.auth.uid;
-  const db = admin.firestore();
+  const db = getFirestore('financeiro-db');
   const inviteId = typeof request.data?.inviteId === 'string' ? request.data.inviteId : '';
   const normalizedEmail = String(userEmail || '').trim().toLowerCase();
 
@@ -188,7 +189,7 @@ export const removerMembroFamilia = onCall(async (request) => {
 
   const { uidMembro, isPending } = request.data;
   const uid = request.auth.uid;
-  const db = admin.firestore();
+  const db = getFirestore('financeiro-db');
 
   if (isPending || uidMembro.includes('@')) {
     const userDoc = await db.collection('users').doc(uid).get();

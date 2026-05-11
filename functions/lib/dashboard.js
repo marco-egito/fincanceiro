@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.obterResumoDashboard = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
+const firestore_1 = require("firebase-admin/firestore");
 if (!admin.apps.length) {
     admin.initializeApp();
 }
@@ -38,7 +39,7 @@ async function assertUserHasFamilyAccess(authUid, ownerUserId) {
     if (authUid === ownerUserId) {
         return true;
     }
-    const ownerDoc = await admin.firestore().collection('users').doc(ownerUserId).get();
+    const ownerDoc = await (0, firestore_1.getFirestore)('financeiro-db').collection('users').doc(ownerUserId).get();
     const connectedMembers = ownerDoc.data()?.connectedMembers || [];
     return Array.isArray(connectedMembers) && connectedMembers.includes(authUid);
 }
@@ -95,7 +96,7 @@ exports.obterResumoDashboard = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('invalid-argument', 'M\u00eas inv\u00e1lido para o resumo do dashboard.');
     }
     const accessibleUserIds = await getAccessibleUserIds(auth.uid, requestedUserIds);
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)('financeiro-db');
     const range = buildDashboardRange(year, month);
     const receitasQuery = db
         .collection('receitas')

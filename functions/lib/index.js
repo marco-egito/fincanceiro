@@ -19,6 +19,7 @@ const firestore_1 = require("firebase-functions/v2/firestore");
 const v2_1 = require("firebase-functions/v2");
 const params_1 = require("firebase-functions/params");
 const admin = require("firebase-admin");
+const firestore_2 = require("firebase-admin/firestore");
 const nodemailer = require("nodemailer");
 // Inicializa o Admin SDK
 admin.initializeApp();
@@ -45,6 +46,7 @@ function getTransporter() {
  * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
  */
 exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)({
+    database: 'financeiro-db',
     document: 'invites/{inviteId}',
     secrets: [inviteEmailUser, inviteEmailPass],
 }, async (event) => {
@@ -100,6 +102,7 @@ exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)({
  * Gatilho: Quando o documento na coleção 'users' é removido
  */
 exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)({
+    database: 'financeiro-db',
     document: 'users/{userId}',
     secrets: [inviteEmailUser, inviteEmailPass],
 }, async (event) => {
@@ -118,7 +121,7 @@ exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)({
         const transporter = getTransporter();
         // 1. Buscar os documentos de todos os membros restantes para pegar os e-mails
         const memberIds = familyMembers.filter((uid) => uid !== event.params.userId);
-        const membersPromises = memberIds.map((uid) => admin.firestore().collection('users').doc(uid).get());
+        const membersPromises = memberIds.map((uid) => (0, firestore_2.getFirestore)('financeiro-db').collection('users').doc(uid).get());
         const memberSnaps = await Promise.all(membersPromises);
         const emails = memberSnaps
             .map((s) => s.data()?.email)

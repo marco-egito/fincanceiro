@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.pagarFaturaCartao = exports.gerenciarExclusaoCascata = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
+const firestore_1 = require("firebase-admin/firestore");
 const date_1 = require("./date");
 // Função auxiliar para inicializar admin (caso ainda não inicializado)
 if (!admin.apps.length) {
@@ -16,14 +17,14 @@ async function assertUserHasFamilyAccess(authUid, ownerUserId) {
     if (authUid === ownerUserId) {
         return;
     }
-    const ownerDoc = await admin.firestore().collection('users').doc(ownerUserId).get();
+    const ownerDoc = await (0, firestore_1.getFirestore)('financeiro-db').collection('users').doc(ownerUserId).get();
     const connectedMembers = ownerDoc.data()?.connectedMembers || [];
     if (!Array.isArray(connectedMembers) || !connectedMembers.includes(authUid)) {
         throw new https_1.HttpsError('permission-denied', 'Usuário sem permissão para gerenciar esses dados.');
     }
 }
 async function commitDeleteChunks(docs) {
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)('financeiro-db');
     for (let start = 0; start < docs.length; start += MAX_BATCH_OPERATIONS) {
         const batch = db.batch();
         const chunk = docs.slice(start, start + MAX_BATCH_OPERATIONS);
@@ -49,7 +50,7 @@ exports.gerenciarExclusaoCascata = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('invalid-argument', 'O compraId é obrigatório.');
     }
     try {
-        const db = admin.firestore();
+        const db = (0, firestore_1.getFirestore)('financeiro-db');
         await assertUserHasFamilyAccess(auth.uid, ownerUserId);
         const despesasQuery = db
             .collection('despesas')
@@ -103,7 +104,7 @@ exports.pagarFaturaCartao = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError('invalid-argument', 'Valores da fatura inválidos.');
     }
     try {
-        const db = admin.firestore();
+        const db = (0, firestore_1.getFirestore)('financeiro-db');
         await assertUserHasFamilyAccess(auth.uid, ownerUserId);
         const despesasRef = db.collection('despesas');
         const q = despesasRef

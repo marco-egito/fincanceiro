@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import { getCarryoverInvoiceDate } from './date';
 
 // Função auxiliar para inicializar admin (caso ainda não inicializado)
@@ -21,7 +22,7 @@ async function assertUserHasFamilyAccess(
     return;
   }
 
-  const ownerDoc = await admin.firestore().collection('users').doc(ownerUserId).get();
+  const ownerDoc = await getFirestore('financeiro-db').collection('users').doc(ownerUserId).get();
   const connectedMembers = ownerDoc.data()?.connectedMembers || [];
 
   if (!Array.isArray(connectedMembers) || !connectedMembers.includes(authUid)) {
@@ -32,7 +33,7 @@ async function assertUserHasFamilyAccess(
 async function commitDeleteChunks(
   docs: FirebaseFirestore.QueryDocumentSnapshot[]
 ): Promise<void> {
-  const db = admin.firestore();
+  const db = getFirestore('financeiro-db');
 
   for (let start = 0; start < docs.length; start += MAX_BATCH_OPERATIONS) {
     const batch = db.batch();
@@ -66,7 +67,7 @@ export const gerenciarExclusaoCascata = onCall(async (request) => {
   }
 
   try {
-    const db = admin.firestore();
+    const db = getFirestore('financeiro-db');
     await assertUserHasFamilyAccess(auth.uid, ownerUserId);
 
     const despesasQuery = db
@@ -132,7 +133,7 @@ export const pagarFaturaCartao = onCall(async (request) => {
   }
 
   try {
-    const db = admin.firestore();
+    const db = getFirestore('financeiro-db');
     await assertUserHasFamilyAccess(auth.uid, ownerUserId);
 
     const despesasRef = db.collection('despesas');
