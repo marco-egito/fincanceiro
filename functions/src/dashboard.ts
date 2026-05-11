@@ -198,13 +198,15 @@ export const obterResumoDashboard = onCall(async (request) => {
     .collection('receitas')
     .where('userId', 'in', accessibleUserIds)
     .where('data', '>=', range.receitasStart)
-    .where('data', '<=', range.receitasEnd);
+    .where('data', '<=', range.receitasEnd)
+    .orderBy('data', 'desc');
 
   const despesasQuery = db
     .collection('despesas')
     .where('userId', 'in', accessibleUserIds)
     .where('data', '>=', range.despesasStart)
-    .where('data', '<=', range.despesasEnd);
+    .where('data', '<=', range.despesasEnd)
+    .orderBy('data', 'desc');
 
   const cartoesQuery = db.collection('cartoes').where('userId', 'in', accessibleUserIds);
 
