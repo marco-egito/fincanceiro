@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "database": "(default)",
+    "database": "financeiro-db",
     "location": "southamerica-east1",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -20,12 +20,11 @@
     }
   ],
   "hosting": {
-    // IMPORTANTE: Define a pasta 'dist' como o diretório público para deploy
+    "site": "financeiro-hub",
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       {
-        // Garante que todas as URLs carreguem o index.html (essencial para SPAs)
         "source": "**",
         "destination": "/index.html"
       }
