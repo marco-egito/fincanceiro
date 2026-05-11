@@ -6,6 +6,7 @@ import { ReceitasRepository, Receita } from '../services/db/ReceitasRepository';
 import { useAuth } from '../context/AuthContext';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
+import { formatIsoDateForDisplay } from '../utils/date';
 
 export const Receitas = () => {
   const { currentUser } = useAuth();
@@ -122,7 +123,7 @@ export const Receitas = () => {
                     <tr key={receita.id} className="hover:bg-slate-50/80 transition-colors group hidden md:table-row">
                       <td className="p-4 px-6">
                         <div className="font-bold text-slate-800">{receita.descricao}</div>
-                        <div className="text-xs text-slate-400 font-medium">{new Date(receita.data + 'T12:00:00').toLocaleDateString('pt-BR')}</div>
+                        <div className="text-xs text-slate-400 font-medium">{formatIsoDateForDisplay(receita.data)}</div>
                       </td>
                       <td className="p-4 hidden md:table-cell">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-600">
@@ -195,7 +196,7 @@ export const Receitas = () => {
                    <div className="flex justify-between items-center bg-slate-50 rounded-xl p-2.5 px-3">
                       <div className="flex flex-col">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Data</span>
-                        <span className="text-xs font-bold text-slate-600">{new Date(receita.data + 'T12:00:00').toLocaleDateString('pt-BR', {day:'numeric', month:'short'})}</span>
+                        <span className="text-xs font-bold text-slate-600">{formatIsoDateForDisplay(receita.data, {day:'numeric', month:'short'})}</span>
                       </div>
                       <div className="flex flex-col items-center">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Conta</span>

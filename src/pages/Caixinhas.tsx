@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { CaixinhasRepository, Caixinha } from '../services/db/CaixinhasRepository';
 
 import toast from 'react-hot-toast';
+import { compareIsoDates, todayIsoDate } from '../utils/date';
 
 export const Caixinhas = () => {
   const { currentUser } = useAuth();
@@ -43,7 +44,7 @@ export const Caixinhas = () => {
     setTitulo('');
     setValorMeta('');
     // prefill arrays
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIsoDate();
     setDataInicio(today);
     setPrazo(today);
     setCor('#3b82f6');
@@ -55,7 +56,7 @@ export const Caixinhas = () => {
     e.preventDefault();
     if (!currentUser) return;
     
-    if (new Date(prazo) < new Date(dataInicio)) {
+    if (compareIsoDates(prazo, dataInicio) < 0) {
       toast.error('A data do prazo deve ser posterior à data de início.');
       return;
     }

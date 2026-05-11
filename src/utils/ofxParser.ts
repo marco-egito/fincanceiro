@@ -7,6 +7,12 @@ export interface TransacaoImportada {
 }
 
 export const parseBancario = async (file: File): Promise<TransacaoImportada[]> => {
+  const maxFileSizeInBytes = 5 * 1024 * 1024;
+
+  if (file.size > maxFileSizeInBytes) {
+    throw new Error('Arquivo maior que 5 MB. Divida o extrato antes de importar.');
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {

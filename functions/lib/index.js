@@ -17,31 +17,46 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.notificarExclusaoFamilia = exports.enviarEmailConviteApp = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
 const v2_1 = require("firebase-functions/v2");
+const params_1 = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
 // Inicializa o Admin SDK
 admin.initializeApp();
 // Define a região padrão para todos os gatilhos da 2ª Geração (São Paulo)
 (0, v2_1.setGlobalOptions)({ region: 'southamerica-east1' });
-// CONFIGURAÇÃO DO TRANSPORTE DE E-MAIL
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: 'marco.aurelio@eupsico.org.br',
-        pass: 'lmfj wttw jolc shsn', // Recomendado usar Secret Manager em produção
-    },
+const inviteEmailUser = (0, params_1.defineSecret)('INVITE_EMAIL_USER');
+const inviteEmailPass = (0, params_1.defineSecret)('INVITE_EMAIL_PASS');
+const inviteEmailFrom = (0, params_1.defineString)('INVITE_EMAIL_FROM', {
+    default: '"Controle Financeiro" <no-reply@financeiro.local>',
 });
+const inviteAcceptUrl = (0, params_1.defineString)('INVITE_ACCEPT_URL', {
+    default: 'http://localhost:5173',
+});
+function getTransporter() {
+    return nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user: inviteEmailUser.value(),
+            pass: inviteEmailPass.value(),
+        },
+    });
+}
 /**
  * FUNÇÃO 1: Envia e-mail quando um convite de família é criado
  */
-exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)('invites/{inviteId}', async (event) => {
+exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)({
+    document: 'invites/{inviteId}',
+    secrets: [inviteEmailUser, inviteEmailPass],
+}, async (event) => {
     const snap = event.data;
     if (!snap)
         return;
     const convite = snap.data();
     const inviteId = event.params.inviteId;
+    const transporter = getTransporter();
     console.log(`📧 Enviando convite para: ${convite.toEmail}`);
-    const linkAceite = `https://financeiro.marcoteles.com.br/?invite=${inviteId}`;
+    const baseUrl = inviteAcceptUrl.value().replace(/\/+$/, '');
+    const linkAceite = `${baseUrl}/?invite=${inviteId}`;
     const htmlEmail = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
             <div style="background-color: #2563EB; padding: 20px; text-align: center;">
@@ -61,7 +76,7 @@ exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)('invites/{inv
         </div>
     `;
     const mailOptions = {
-        from: '"Controle Financeiro" <marco.aurelio@eupsico.org.br>',
+        from: inviteEmailFrom.value(),
         to: convite.toEmail,
         subject: `Convite de Família: ${convite.fromName} convidou você!`,
         html: htmlEmail,
@@ -83,7 +98,10 @@ exports.enviarEmailConviteApp = (0, firestore_1.onDocumentCreated)('invites/{inv
  * FUNÇÃO 2: Notifica a família quando um usuário exclui sua conta
  * Gatilho: Quando o documento na coleção 'users' é removido
  */
-exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)('users/{userId}', async (event) => {
+exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)({
+    document: 'users/{userId}',
+    secrets: [inviteEmailUser, inviteEmailPass],
+}, async (event) => {
     const snap = event.data;
     if (!snap)
         return;
@@ -96,6 +114,7 @@ exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)('users/{us
         return;
     }
     try {
+        const transporter = getTransporter();
         // 1. Buscar os documentos de todos os membros restantes para pegar os e-mails
         const memberIds = familyMembers.filter((uid) => uid !== event.params.userId);
         const membersPromises = memberIds.map((uid) => admin.firestore().collection('users').doc(uid).get());
@@ -109,7 +128,7 @@ exports.notificarExclusaoFamilia = (0, firestore_1.onDocumentDeleted)('users/{us
         }
         // 2. Montar o e-mail de aviso
         const mailOptions = {
-            from: '"Finanças Pro" <marco.aurelio@eupsico.org.br>',
+            from: inviteEmailFrom.value(),
             to: emails.join(', '), // Envia para todos os familiares
             subject: 'Aviso: Alteração no Núcleo Familiar',
             html: `

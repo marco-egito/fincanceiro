@@ -11,9 +11,14 @@ export const enviarConviteFamilia = onCall(async (request) => {
 
   const { email, role, permissoes } = request.data;
   const uid = request.auth.uid;
+  const normalizedEmail = String(email || '').trim().toLowerCase();
   
-  if (!email || !role) {
+  if (!normalizedEmail || !role) {
     throw new HttpsError('invalid-argument', 'Email e role são obrigatórios.');
+  }
+
+  if (normalizedEmail === String(request.auth.token.email || '').trim().toLowerCase()) {
+    throw new HttpsError('invalid-argument', 'Auto-convite inválido.');
   }
 
   const db = admin.firestore();
@@ -28,12 +33,12 @@ export const enviarConviteFamilia = onCall(async (request) => {
     investimentos: true,
   };
 
-  const usersSnapshot = await db.collection('users').where('email', '==', email).get();
+  const usersSnapshot = await db.collection('users').where('email', '==', normalizedEmail).get();
 
   if (usersSnapshot.empty) {
     // Convite para pessoa sem conta
     const qInvite = await db.collection('invites')
-      .where('toEmail', '==', email)
+      .where('toEmail', '==', normalizedEmail)
       .where('fromUid', '==', uid)
       .get();
       
@@ -42,7 +47,7 @@ export const enviarConviteFamilia = onCall(async (request) => {
     }
 
     await db.collection('invites').add({
-      toEmail: email,
+      toEmail: normalizedEmail,
       fromUid: uid,
       fromName: userName,
       role: role,
@@ -54,7 +59,7 @@ export const enviarConviteFamilia = onCall(async (request) => {
 
     await db.collection('users').doc(uid).update({
       pendingInvites: admin.firestore.FieldValue.arrayUnion({
-        email,
+        email: normalizedEmail,
         role,
         date: new Date().toISOString(),
       }),
@@ -66,10 +71,6 @@ export const enviarConviteFamilia = onCall(async (request) => {
   const usuarioConvidado = usersSnapshot.docs[0];
   const uidConvidado = usuarioConvidado.id;
   
-  if (uidConvidado === uid) {
-    throw new HttpsError('invalid-argument', 'Auto-convite inválido.');
-  }
-
   const batch = db.batch();
   
   // Atualiza quem convidou
@@ -98,17 +99,38 @@ export const aceitarConviteFamilia = onCall(async (request) => {
   const userEmail = request.auth.token.email;
   const userUid = request.auth.uid;
   const db = admin.firestore();
+  const inviteId = typeof request.data?.inviteId === 'string' ? request.data.inviteId : '';
+  const normalizedEmail = String(userEmail || '').trim().toLowerCase();
 
-  const snapshot = await db.collection('invites').where('toEmail', '==', userEmail).get();
+  let docs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
 
-  if (snapshot.empty) {
-    return { accepted: false };
+  if (inviteId) {
+    const inviteDoc = await db.collection('invites').doc(inviteId).get();
+
+    if (!inviteDoc.exists) {
+      return { accepted: false };
+    }
+
+    const inviteData = inviteDoc.data();
+    if (!inviteData || inviteData.toEmail !== normalizedEmail) {
+      throw new HttpsError('permission-denied', 'Convite não pertence ao usuário autenticado.');
+    }
+
+    docs = [inviteDoc as FirebaseFirestore.QueryDocumentSnapshot];
+  } else {
+    const snapshot = await db.collection('invites').where('toEmail', '==', normalizedEmail).get();
+
+    if (snapshot.empty) {
+      return { accepted: false };
+    }
+
+    docs = snapshot.docs;
   }
 
   const batch = db.batch();
   let lastInviteData: any = {};
 
-  snapshot.docs.forEach((d) => {
+  docs.forEach((d) => {
     const invite = d.data();
     lastInviteData = invite;
 
@@ -162,7 +184,7 @@ export const removerMembroFamilia = onCall(async (request) => {
     });
 
     const snaps = await db.collection('invites')
-      .where('toEmail', '==', uidMembro)
+      .where('toEmail', '==', String(uidMembro).trim().toLowerCase())
       .where('fromUid', '==', uid)
       .get();
       

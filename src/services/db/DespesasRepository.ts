@@ -1,6 +1,8 @@
-import { collection, doc, query, where, orderBy, onSnapshot, writeBatch, serverTimestamp, getDocs, deleteDoc } from 'firebase/firestore';
-import { db } from '../firebase';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { collection, doc, query, where, orderBy, onSnapshot, serverTimestamp, getDocs, deleteDoc, getDoc } from 'firebase/firestore';
+import { db, functions } from '../firebase';
+import { httpsCallable } from 'firebase/functions';
+import { addMonthsToIsoDate, todayIsoDate } from '../../utils/date';
+import { commitInChunks } from '../../utils/firestoreBatch';
 
 export interface Despesa {
   id?: string;
@@ -54,27 +56,20 @@ export class DespesasRepository {
   }
 
   async addDespesa(data: Partial<Despesa> & { parcelasPagas?: number }) {
-    const batch = writeBatch(db);
     const valObj = Number(data.valor) || 0;
     const parc = Number(data.totalParcelas) || 1;
     const parcPagas = Number(data.parcelasPagas) || 0;
 
     const valP = valObj / parc;
     const isP = parc > 1;
-
-    // Use current data string correctly
-    const baseDate = new Date(`${data.data}T12:00:00`); 
+    const baseDate = data.data || todayIsoDate();
     const cId = isP ? doc(this.collectionRef).id : undefined;
-
-    for (let i = 0; i < parc; i++) {
-      let d = new Date(baseDate);
-      d.setMonth(baseDate.getMonth() + i);
-
+    const parcelas = Array.from({ length: parc }, (_, index) => {
       let statusParcela = data.status || 'pendente';
       let pagoParcela = data.pago || false;
 
       if (data.formaPagamento === 'cartao_credito') {
-        if (i < parcPagas) {
+        if (index < parcPagas) {
           statusParcela = 'pago';
           pagoParcela = true;
         } else {
@@ -84,26 +79,30 @@ export class DespesasRepository {
       }
 
       const newDoc = doc(this.collectionRef);
-      // Ensure we don't save parcelasPagas explicitly if not in type
       const docPayload = { ...data };
       delete docPayload.parcelasPagas;
 
-      batch.set(newDoc, {
-        ...docPayload,
-        userId: this.userId,
-        descricao: data.descricao + (isP ? ` (${i + 1}/${parc})` : ''),
-        valor: parseFloat(valP.toFixed(2)),
-        data: d.toISOString().split('T')[0],
-        status: statusParcela,
-        pago: pagoParcela,
-        parcelaAtual: i + 1,
-        totalParcelas: parc,
-        compraId: cId,
-        createdAt: serverTimestamp(),
-      });
-    }
+      return {
+        ref: newDoc,
+        payload: {
+          ...docPayload,
+          userId: this.userId,
+          descricao: `${data.descricao}${isP ? ` (${index + 1}/${parc})` : ''}`,
+          valor: parseFloat(valP.toFixed(2)),
+          data: addMonthsToIsoDate(baseDate, index),
+          status: statusParcela,
+          pago: pagoParcela,
+          parcelaAtual: index + 1,
+          totalParcelas: parc,
+          compraId: cId,
+          createdAt: serverTimestamp(),
+        },
+      };
+    });
 
-    await batch.commit();
+    await commitInChunks(db, parcelas, (batch, parcela) => {
+      batch.set(parcela.ref, parcela.payload);
+    });
   }
 
   async getDespesasPendentesCartao(cartaoId: string, startDate: string, endDate: string) {
@@ -138,63 +137,45 @@ export class DespesasRepository {
     startDate: string,
     endDate: string
   ): Promise<void> {
-    const batch = writeBatch(db);
-
-    const { docs: pendentesDocs } = await this.getDespesasPendentesCartao(
+    const processarFatura = httpsCallable(functions, 'pagarFaturaCartao');
+    await processarFatura({
       cartaoId,
+      nomeCartao,
+      mesReferencia,
+      valorPago,
+      valorTotalFatura,
       startDate,
-      endDate
-    );
-
-    pendentesDocs.forEach((d: any) => {
-      batch.update(d.ref, {
-        pago: true,
-        status: 'pago',
-        dataPagamentoFatura: new Date().toISOString(),
-      });
+      endDate,
+      ownerUserId: this.userId,
     });
-
-    if (valorPago < valorTotalFatura) {
-      const diferenca = valorTotalFatura - valorPago;
-      const [ano, mes] = mesReferencia.split('-').map(Number);
-      let dataProximoMes = new Date(ano, mes, 10);
-
-      const newDoc = doc(this.collectionRef);
-      batch.set(newDoc, {
-        userId: this.userId,
-        descricao: `Restante Fatura ${nomeCartao} (${mes}/${ano})`,
-        categoriaId: 'dividas',
-        categoria: 'dividas',
-        formaPagamento: 'cartao_credito',
-        cartaoId: cartaoId,
-        nomeCartao: nomeCartao,
-        valor: parseFloat(diferenca.toFixed(2)),
-        data: dataProximoMes.toISOString().split('T')[0],
-        status: 'pendente',
-        pago: false,
-        parcelaAtual: 1,
-        totalParcelas: 1,
-        observacao: 'Gerado automaticamente por pagamento parcial de fatura.',
-        createdAt: serverTimestamp(),
-      });
-    }
-
-    await batch.commit();
   }
 
   async deleteDespesa(id: string) {
      const docRef = doc(db, 'despesas', id);
-     // Ideally check for compraId here for cascata if needed... 
-     // For now just allow direct deletion.
+     const snapshot = await getDoc(docRef);
+
+     if (!snapshot.exists()) {
+       return;
+     }
+
+     const despesa = snapshot.data() as Despesa;
+
+     if (despesa.compraId && (despesa.totalParcelas || 0) > 1) {
+       await this.deleteCascataBackend({
+         compraId: despesa.compraId,
+         ownerUserId: despesa.userId,
+         parcelaAtual: despesa.parcelaAtual ?? 1,
+       });
+       return;
+     }
+
      await deleteDoc(docRef);
   }
 
   // Novo método usando Firebase Functions para Exclusão Transacional em Cascata
-  async deleteCascataBackend(compraId: string) {
-    const functions = getFunctions();
+  async deleteCascataBackend(data: { compraId: string; ownerUserId: string; parcelaAtual: number }) {
     const excluirEmLote = httpsCallable(functions, 'gerenciarExclusaoCascata');
-    
-    const result = await excluirEmLote({ compraId, workspaceId: this.userId });
+    const result = await excluirEmLote(data);
     return result;
   }
 }

@@ -9,6 +9,7 @@ import { ReceitasRepository } from '../services/db/ReceitasRepository';
 import { CartoesRepository, Cartao } from '../services/db/CartoesRepository';
 import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { useAuth } from '../context/AuthContext';
+import { todayIsoDate } from '../utils/date';
 
 const transactionSchema = z.object({
   valor: z.string().min(1, 'Valor é obrigatório'),
@@ -39,7 +40,7 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<TransactionData>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
-      data: new Date().toISOString().split('T')[0],
+      data: todayIsoDate(),
       conta: '',
       situacao: false
     }
@@ -95,7 +96,7 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
           nomeCartao: c ? (c.nome) : undefined,
           contaId: contaObj ? data.conta : undefined,
           nomeConta: contaObj ? (contaObj.nome) : undefined,
-          formaPagamento: c ? 'Cartão de Crédito' : 'Conta Corrente',
+          formaPagamento: c ? 'cartao_credito' : 'conta_corrente',
           pago: data.situacao
         });
       } else {

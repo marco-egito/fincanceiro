@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { doc, getDoc, updateDoc, onSnapshot, addDoc, collection, deleteDoc, writeBatch, query, where, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, onSnapshot, addDoc, collection, deleteDoc, query, where, getDocs } from 'firebase/firestore';
 import { updateProfile, deleteUser } from 'firebase/auth';
-import { db } from '../../services/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../services/firebase';
 import { CartoesRepository, Cartao } from '../../services/db/CartoesRepository';
 import { ConfigRepository } from '../../services/db/ConfigRepository';
 import { FamilyRepository, FamilyMember } from '../../services/db/FamilyRepository';
@@ -12,6 +13,7 @@ import { ContasRepository, ContaBancaria } from '../../services/db/ContasReposit
 import { CategoriasConfig } from './CategoriasConfig';
 import { Caixinhas } from '../Caixinhas';
 import toast from 'react-hot-toast';
+import { commitInChunks } from '../../utils/firestoreBatch';
 
 type TabId = 'Profile' | 'Financial' | 'Family' | 'Cards' | 'Accounts' | 'Notifications' | 'Security' | 'Categorias';
 
@@ -292,6 +294,8 @@ const TabFamily = () => {
   const [permReceitas, setPermReceitas] = useState(false);
   const [permDespesas, setPermDespesas] = useState(false);
   const [permInvestimentos, setPermInvestimentos] = useState(false);
+  const enviarConviteFamilia = httpsCallable(functions, 'enviarConviteFamilia');
+  const removerMembroFamilia = httpsCallable(functions, 'removerMembroFamilia');
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -328,19 +332,23 @@ const TabFamily = () => {
     if (!emailConvidado || !currentUser) return;
     setSending(true);
     try {
-      // Save invite to Firestore (simplified - matches original logic)
-      const userRef = doc(db, 'users', currentUser.uid);
-      const snap = await getDoc(userRef);
-      const data = snap.data() || {};
-      const pendingInvites = data.pendingInvites || [];
-      pendingInvites.push({
-        email: emailConvidado,
+      const result = await enviarConviteFamilia({
+        email: emailConvidado.trim().toLowerCase(),
         role: roleConvidado,
-        permissoes: { receitas: permReceitas, despesas: permDespesas, investimentos: permInvestimentos },
-        createdAt: new Date().toISOString(),
+        permissoes: {
+          receitas: permReceitas,
+          despesas: permDespesas,
+          investimentos: permInvestimentos,
+        },
       });
-      await updateDoc(userRef, { pendingInvites });
-      toast.success(`Convite enviado para ${emailConvidado}.`);
+      const status = (result.data as { status?: string }).status;
+
+      if (status === 'linked') {
+        toast.success(`Membro ${emailConvidado} vinculado imediatamente.`);
+      } else {
+        toast.success(`Convite enviado para ${emailConvidado}.`);
+      }
+
       setEmailConvidado('');
       setRoleConvidado('Cônjuge');
       setPermTudo(false);
@@ -348,10 +356,37 @@ const TabFamily = () => {
       setPermDespesas(false);
       setPermInvestimentos(false);
       await loadMembers();
-    } catch (err: any) {
-      toast.error(err.message || 'Erro ao vincular membro.');
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : 'Erro ao vincular membro.';
+      toast.error(errorMessage);
     }
     setSending(false);
+  };
+
+  const handleRemoverMembro = async (member: FamilyMember) => {
+    if (!currentUser) return;
+
+    const isPending = member.status === 'pendente';
+    const confirmed = window.confirm(
+      isPending
+        ? `Cancelar o convite enviado para ${member.email}?`
+        : `Remover ${member.name} do núcleo familiar?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await removerMembroFamilia({ uidMembro: member.uid, isPending });
+      toast.success(isPending ? 'Convite cancelado.' : 'Membro removido com sucesso.');
+      await loadMembers();
+    } catch (err) {
+      const errorMessage =
+        err instanceof Error ? err.message : 'Erro ao remover membro.';
+      toast.error(errorMessage);
+    }
   };
 
   const getInitials = (name: string) => {
@@ -447,7 +482,11 @@ const TabFamily = () => {
                   </td>
                   <td className="py-4 px-6 text-right">
                     {!isMe ? (
-                      <button className="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-full transition-colors" title="Remover Membro">
+                      <button
+                        onClick={() => handleRemoverMembro(m)}
+                        className="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-full transition-colors"
+                        title="Remover Membro"
+                      >
                         <i className="fas fa-trash-alt"></i>
                       </button>
                     ) : (
@@ -981,18 +1020,21 @@ const TabSecurity = () => {
 
     setDeleting(true);
     try {
-      const batch = writeBatch(db);
-      const colecoes = ['receitas', 'despesas', 'investimentos', 'cartoes', 'caixinhas'];
+      const colecoes = ['receitas', 'despesas', 'investimentos', 'eventos_investimento', 'cartoes', 'contas', 'caixinhas'];
+      const refsToDelete = [];
       
       for (const nomeColecao of colecoes) {
          const q = query(collection(db, nomeColecao), where('userId', '==', currentUser.uid));
          const snapshot = await getDocs(q);
-         snapshot.forEach((docSnap) => batch.delete(docSnap.ref));
+         snapshot.forEach((docSnap) => refsToDelete.push(docSnap.ref));
       }
       
-      batch.delete(doc(db, 'users', currentUser.uid));
-      batch.delete(doc(db, 'user_configs', currentUser.uid));
-      await batch.commit();
+      refsToDelete.push(doc(db, 'users', currentUser.uid));
+      refsToDelete.push(doc(db, 'user_configs', currentUser.uid));
+
+      await commitInChunks(db, refsToDelete, (batch, ref) => {
+        batch.delete(ref);
+      });
       await deleteUser(currentUser);
       toast.success('Conta excluída.');
       window.location.reload();

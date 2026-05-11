@@ -46,6 +46,7 @@ const Login = () => {
                <input
                  type="email"
                  placeholder="seu@email.com"
+                 autoComplete="username"
                  value={email}
                  onChange={(e) => setEmail(e.target.value)}
                  className="w-full px-5 py-4 bg-white rounded-2xl outline-none border-2 border-brand-light/70 focus:border-success focus:ring-4 focus:ring-success/10 transition-all font-semibold text-primary shadow-sm"
@@ -60,6 +61,7 @@ const Login = () => {
                <input
                  type="password"
                  placeholder="••••••••"
+                 autoComplete="current-password"
                  value={password}
                  onChange={(e) => setPassword(e.target.value)}
                  className="w-full px-5 py-4 bg-white rounded-2xl outline-none border-2 border-brand-light/70 focus:border-success focus:ring-4 focus:ring-success/10 transition-all font-semibold text-primary shadow-sm"

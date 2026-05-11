@@ -1,11 +1,18 @@
 import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
-import { writeBatch, doc, collection } from 'firebase/firestore';
+import { doc, collection, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { toast } from 'react-hot-toast';
 import { TransacaoImportada } from '../utils/ofxParser';
+import { commitInChunks } from '../utils/firestoreBatch';
+
+type ImportMapConfig = {
+  tipo: 'despesa' | 'receita';
+  categoriaId: string;
+  ignorar: boolean;
+};
 
 interface Props {
   transacoes: TransacaoImportada[];
@@ -21,8 +28,8 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
   
   const [contaSelecionada, setContaSelecionada] = useState<string>('');
   
-  const [mapas, setMapas] = useState<Record<string, { tipo: 'despesa' | 'receita', categoriaId: string, ignorar: boolean }>>(() => {
-     const init: any = {};
+  const [mapas, setMapas] = useState<Record<string, ImportMapConfig>>(() => {
+     const init: Record<string, ImportMapConfig> = {};
      transacoes.forEach(t => {
         init[t.id] = { tipo: t.valor < 0 ? 'despesa' : 'receita', categoriaId: '', ignorar: false };
      });
@@ -41,7 +48,11 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
      return () => { u1(); u2(); }
   }, [currentUser]);
 
-  const handleUpdateMapa = (id: string, field: string, value: any) => {
+  const handleUpdateMapa = <K extends keyof ImportMapConfig>(
+    id: string,
+    field: K,
+    value: ImportMapConfig[K]
+  ) => {
      setMapas(prev => ({...prev, [id]: { ...prev[id], [field]: value }}));
   };
 
@@ -51,8 +62,7 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
          return;
       }
       
-      const batch = writeBatch(db);
-      let count = 0;
+      const docsToPersist: Array<{ collectionName: 'despesas' | 'receitas'; data: Record<string, unknown> }> = [];
       
       for(const t of transacoes) {
          const config = mapas[t.id];
@@ -63,33 +73,36 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
          }
          
          const colName = config.tipo === 'despesa' ? 'despesas' : 'receitas';
-         const docRef = doc(collection(db, colName));
-         
-         const dados: any = {
+         const dados: Record<string, unknown> = {
              userId: currentUser!.uid,
              descricao: t.descricao,
              valor: Math.abs(t.valor),
              data: t.data,
              categoriaId: config.categoriaId,
              contaId: contaSelecionada,
-             createdAt: new Date().toISOString()
-         };
+             createdAt: serverTimestamp(),
+          };
          
-         if(config.tipo === 'despesa') dados.status = 'pago';
+         if(config.tipo === 'despesa') {
+           dados.status = 'pago';
+           dados.pago = true;
+         }
          if(config.tipo === 'receita') dados.recebido = true;
          
-         batch.set(docRef, dados);
-         count++;
+         docsToPersist.push({ collectionName: colName, data: dados });
       }
       
-      if(count === 0) {
+      if(docsToPersist.length === 0) {
          toast.error("Nenhuma transação selecionada para importação.");
          return;
       }
       
       setSaving(true);
       try {
-         await batch.commit();
+         await commitInChunks(db, docsToPersist, (batch, item) => {
+           const docRef = doc(collection(db, item.collectionName));
+           batch.set(docRef, item.data);
+         });
          onImportComplete();
       } catch(err) {
          toast.error("Erro ao transacionar lote. Tente novamente.");

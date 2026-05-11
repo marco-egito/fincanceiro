@@ -10,6 +10,7 @@ import { FamilyRepository } from '../services/db/FamilyRepository';
 import { CaixinhasRepository, Caixinha } from '../services/db/CaixinhasRepository';
 import { ReceitasRepository } from '../services/db/ReceitasRepository';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts';
+import { todayIsoDate } from '../utils/date';
 
 export const Investimentos = () => {
   const { currentUser } = useAuth();
@@ -27,9 +28,9 @@ export const Investimentos = () => {
   const [isVendaModalOpen, setVendaModalOpen] = useState(false);
   const [precosCache, setPrecosCache] = useState<Record<string, number>>({});
 
-  const [formAporte, setFormAporte] = useState({ ticker: '', data: new Date().toISOString().split('T')[0], tipo: 'Ação', quantidade: '', valorUnitario: '', userId: currentUser?.uid || '' });
-  const [formEvento, setFormEvento] = useState({ ticker: '', data: new Date().toISOString().split('T')[0], tipo: 'dividendos', valor: '' });
-  const [formVenda, setFormVenda] = useState({ ticker: '', data: new Date().toISOString().split('T')[0], quantidade: '', valor: '', userId: currentUser?.uid || '' });
+  const [formAporte, setFormAporte] = useState({ ticker: '', data: todayIsoDate(), tipo: 'Ação', quantidade: '', valorUnitario: '', userId: currentUser?.uid || '' });
+  const [formEvento, setFormEvento] = useState({ ticker: '', data: todayIsoDate(), tipo: 'dividendos', valor: '' });
+  const [formVenda, setFormVenda] = useState({ ticker: '', data: todayIsoDate(), quantidade: '', valor: '', userId: currentUser?.uid || '' });
 
   useEffect(() => {
      if (formEvento.ticker) {

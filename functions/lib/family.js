@@ -11,8 +11,12 @@ exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
     }
     const { email, role, permissoes } = request.data;
     const uid = request.auth.uid;
-    if (!email || !role) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!normalizedEmail || !role) {
         throw new https_1.HttpsError('invalid-argument', 'Email e role são obrigatórios.');
+    }
+    if (normalizedEmail === String(request.auth.token.email || '').trim().toLowerCase()) {
+        throw new https_1.HttpsError('invalid-argument', 'Auto-convite inválido.');
     }
     const db = admin.firestore();
     // Buscar usuário atual para pegar o nome
@@ -23,18 +27,18 @@ exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
         despesas: true,
         investimentos: true,
     };
-    const usersSnapshot = await db.collection('users').where('email', '==', email).get();
+    const usersSnapshot = await db.collection('users').where('email', '==', normalizedEmail).get();
     if (usersSnapshot.empty) {
         // Convite para pessoa sem conta
         const qInvite = await db.collection('invites')
-            .where('toEmail', '==', email)
+            .where('toEmail', '==', normalizedEmail)
             .where('fromUid', '==', uid)
             .get();
         if (!qInvite.empty) {
             throw new https_1.HttpsError('already-exists', 'Convite já enviado.');
         }
         await db.collection('invites').add({
-            toEmail: email,
+            toEmail: normalizedEmail,
             fromUid: uid,
             fromName: userName,
             role: role,
@@ -45,7 +49,7 @@ exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
         });
         await db.collection('users').doc(uid).update({
             pendingInvites: admin.firestore.FieldValue.arrayUnion({
-                email,
+                email: normalizedEmail,
                 role,
                 date: new Date().toISOString(),
             }),
@@ -55,9 +59,6 @@ exports.enviarConviteFamilia = (0, https_1.onCall)(async (request) => {
     // Usuário já tem conta, vincula automaticamente
     const usuarioConvidado = usersSnapshot.docs[0];
     const uidConvidado = usuarioConvidado.id;
-    if (uidConvidado === uid) {
-        throw new https_1.HttpsError('invalid-argument', 'Auto-convite inválido.');
-    }
     const batch = db.batch();
     // Atualiza quem convidou
     batch.update(db.collection('users').doc(uid), {
@@ -80,13 +81,30 @@ exports.aceitarConviteFamilia = (0, https_1.onCall)(async (request) => {
     const userEmail = request.auth.token.email;
     const userUid = request.auth.uid;
     const db = admin.firestore();
-    const snapshot = await db.collection('invites').where('toEmail', '==', userEmail).get();
-    if (snapshot.empty) {
-        return { accepted: false };
+    const inviteId = typeof request.data?.inviteId === 'string' ? request.data.inviteId : '';
+    const normalizedEmail = String(userEmail || '').trim().toLowerCase();
+    let docs = [];
+    if (inviteId) {
+        const inviteDoc = await db.collection('invites').doc(inviteId).get();
+        if (!inviteDoc.exists) {
+            return { accepted: false };
+        }
+        const inviteData = inviteDoc.data();
+        if (!inviteData || inviteData.toEmail !== normalizedEmail) {
+            throw new https_1.HttpsError('permission-denied', 'Convite não pertence ao usuário autenticado.');
+        }
+        docs = [inviteDoc];
+    }
+    else {
+        const snapshot = await db.collection('invites').where('toEmail', '==', normalizedEmail).get();
+        if (snapshot.empty) {
+            return { accepted: false };
+        }
+        docs = snapshot.docs;
     }
     const batch = db.batch();
     let lastInviteData = {};
-    snapshot.docs.forEach((d) => {
+    docs.forEach((d) => {
         const invite = d.data();
         lastInviteData = invite;
         const invitePerms = invite.permissions || {
@@ -129,7 +147,7 @@ exports.removerMembroFamilia = (0, https_1.onCall)(async (request) => {
             pendingInvites: novosPendentes,
         });
         const snaps = await db.collection('invites')
-            .where('toEmail', '==', uidMembro)
+            .where('toEmail', '==', String(uidMembro).trim().toLowerCase())
             .where('fromUid', '==', uid)
             .get();
         const batch = db.batch();
