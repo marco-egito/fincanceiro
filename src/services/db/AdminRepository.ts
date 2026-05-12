@@ -19,14 +19,21 @@ export const AdminRepository = {
   listenCategorias(callback: (categorias: CategoriaConfig[]) => void) {
     const categoriasRef = collection(db, 'admin_configs', 'global', 'categorias');
     
-    return onSnapshot(categoriasRef, (snapshot) => {
-      const categorias = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as CategoriaConfig[];
-      
-      callback(categorias);
-    });
+    return onSnapshot(
+      categoriasRef,
+      (snapshot) => {
+        const categorias = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as CategoriaConfig[];
+        
+        callback(categorias);
+      },
+      (error) => {
+        console.error('Erro ao carregar categorias globais:', error);
+        callback([]);
+      }
+    );
   },
 
   async toggleCategoriaStatus(id: string, ativo: boolean) {
