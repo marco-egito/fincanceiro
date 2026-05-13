@@ -4,7 +4,6 @@ import { Toaster } from 'react-hot-toast';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { Configuracoes } from './pages/Configuracoes';
 import { ConfiguracoesMain } from './pages/admin/ConfiguracoesMain';
 import MainLayout from './layout/MainLayout';
 import { Despesas } from './pages/Despesas';
@@ -53,8 +52,8 @@ const App = () => {
           
           <Route element={<RouteScreenBoundary title="Erro na navegação principal"><PrivateRoute><MainLayout /></PrivateRoute></RouteScreenBoundary>}>
             <Route path="/dashboard" element={<RouteScreenBoundary title="Erro no dashboard"><Dashboard /></RouteScreenBoundary>} />
-            <Route path="/admin" element={<RouteScreenBoundary title="Erro nas configurações administrativas"><ConfiguracoesMain /></RouteScreenBoundary>} />
-            <Route path="/configuracoes" element={<RouteScreenBoundary title="Erro nas configurações"><Configuracoes /></RouteScreenBoundary>} />
+            <Route path="/admin" element={<Navigate to="/configuracoes" replace />} />
+            <Route path="/configuracoes" element={<RouteScreenBoundary title="Erro nas configurações"><ConfiguracoesMain /></RouteScreenBoundary>} />
             <Route path="/despesas" element={<RouteScreenBoundary title="Erro na tela de despesas"><Despesas /></RouteScreenBoundary>} />
             <Route path="/receitas" element={<RouteScreenBoundary title="Erro na tela de receitas"><Receitas /></RouteScreenBoundary>} />
             <Route path="/cartoes" element={<RouteScreenBoundary title="Erro na tela de cartões"><Cartoes /></RouteScreenBoundary>} />

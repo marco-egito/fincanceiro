@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { CaixinhasRepository, Caixinha } from '../services/db/CaixinhasRepository';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 import toast from 'react-hot-toast';
 import { compareIsoDates, todayIsoDate } from '../utils/date';
@@ -18,6 +19,7 @@ export const Caixinhas = () => {
   const [prazo, setPrazo] = useState('');
   const [cor, setCor] = useState('#3b82f6');
   const [icone, setIcone] = useState('fa-bullseye');
+  const [caixinhaToDelete, setCaixinhaToDelete] = useState<Caixinha | null>(null);
 
   const iconesOptions = [
     'fa-bullseye', 'fa-plane', 'fa-car', 'fa-house-chimney', 
@@ -89,16 +91,8 @@ export const Caixinhas = () => {
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!currentUser) return;
-    if (confirm('Tem certeza que deseja excluir esta meta?')) {
-      try {
-        const repo = new CaixinhasRepository(currentUser.uid);
-        await repo.deleteCaixinha(id);
-        toast.success('Meta excluída!');
-      } catch {
-        toast.error('Erro ao excluir meta.');
-      }
-    }
+    const item = caixinhas.find((caixinha) => caixinha.id === id) || null;
+    setCaixinhaToDelete(item);
   };
 
   const openEditModal = (c: Caixinha) => {
@@ -116,6 +110,23 @@ export const Caixinhas = () => {
 
   return (
     <div className="animate-fade-in space-y-6">
+      <ConfirmDialog
+        open={Boolean(caixinhaToDelete)}
+        title="Excluir esta meta?"
+        description={caixinhaToDelete ? `A meta "${caixinhaToDelete.titulo}" será removida da sua lista.` : ''}
+        confirmLabel="Excluir meta"
+        tone="danger"
+        onClose={() => setCaixinhaToDelete(null)}
+        onConfirm={() => {
+          if (!currentUser || !caixinhaToDelete?.id) return;
+          const itemId = caixinhaToDelete.id;
+          setCaixinhaToDelete(null);
+          void new CaixinhasRepository(currentUser.uid)
+            .deleteCaixinha(itemId)
+            .then(() => toast.success('Meta excluída!'))
+            .catch(() => toast.error('Erro ao excluir meta.'));
+        }}
+      />
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
         <div>
           <h2 className="text-2xl font-black tracking-tight text-slate-800 flex items-center gap-2">

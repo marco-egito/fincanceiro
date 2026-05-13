@@ -19,6 +19,37 @@ export const Cartoes = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
+      <section id="tour-cartoes-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-slate-100 text-slate-700">
+              Guia rápido dos cartões
+            </span>
+            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
+              Leia seus cartões como uma mesa de crédito mais visual.
+            </h2>
+            <p className="text-sm lg:text-base text-slate-500 mt-3">
+              Cada cartão aparece como um bloco de leitura rápida, com limite, uso, fechamento e vencimento no mesmo conjunto visual.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
+            {[
+              { step: '1', title: 'Cadastre', text: 'A área do novo cartão fica exposta como ação principal da tela.' },
+              { step: '2', title: 'Monitore', text: 'Veja rapidamente uso de limite e pressão sobre a fatura.' },
+              { step: '3', title: 'Operacionalize', text: 'Use a tela como base para a gestão de crédito do mês.' },
+            ].map((item) => (
+              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
+                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
+                  {item.step}
+                </div>
+                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
+                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
       
       {/* HEADER DA TELA */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -27,7 +58,7 @@ export const Cartoes = () => {
           <p className="text-slate-500 font-medium mt-1">Gerencie seus limites, senhas e faturas.</p>
         </div>
         
-        <button className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-3 rounded-xl shadow-lg shadow-slate-900/20 transition-all flex items-center gap-2">
+        <button id="tour-cartoes-new" className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-3 rounded-xl shadow-lg shadow-slate-900/20 transition-all flex items-center gap-2">
           <i className="fa-solid fa-plus"></i>
           Novo Cartão
         </button>
@@ -40,7 +71,7 @@ export const Cartoes = () => {
            <div className="h-64 bg-slate-200 rounded-3xl"></div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div id="tour-cartoes-grid" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {cartoes.map(cartao => {
             const usoTotal = 0; // Futura integração com getDespesasPendentesCartao
             const porcentagemUso = cartao.limite > 0 ? (usoTotal / cartao.limite) * 100 : 0;

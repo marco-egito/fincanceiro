@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -178,6 +179,7 @@ const DashboardWidgetBoundary = ({
 );
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const { currentUser } = useAuth();
   const [filters, setFilters] = useState<FilterState | null>(null);
   const dashboardResetKey = buildDashboardFilterKey(filters);
@@ -199,6 +201,53 @@ const Dashboard = () => {
   } = useDashboardMetrics(summary, categories, config);
 
   const insightTheme = INSIGHT_THEME_CLASSES[insight.tone];
+  const quickActions = [
+    {
+      title: 'Lançar receita',
+      description: 'Abrir o histórico de ganhos e cadastrar uma nova entrada.',
+      path: '/receitas',
+      icon: 'fa-arrow-trend-up',
+      badge: 'Entrada',
+      className: 'bg-emerald-600 text-white shadow-emerald-600/20',
+      iconClass: 'bg-white/15 text-white',
+    },
+    {
+      title: 'Controlar despesas',
+      description: 'Registrar gasto, pagar fatura ou importar PDF da fatura.',
+      path: '/despesas',
+      icon: 'fa-receipt',
+      badge: 'Saída',
+      className: 'bg-red-600 text-white shadow-red-600/20',
+      iconClass: 'bg-white/15 text-white',
+    },
+    {
+      title: 'Acompanhar investimentos',
+      description: 'Entrar em aportes, carteira, rendimentos e evolução.',
+      path: '/investimentos',
+      icon: 'fa-chart-line',
+      badge: 'Patrimônio',
+      className: 'bg-blue-600 text-white shadow-blue-600/20',
+      iconClass: 'bg-white/15 text-white',
+    },
+    {
+      title: 'Gerir cartões',
+      description: 'Visualizar limites, uso de crédito e operação das faturas.',
+      path: '/cartoes',
+      icon: 'fa-credit-card',
+      badge: 'Crédito',
+      className: 'bg-slate-900 text-white shadow-slate-900/20',
+      iconClass: 'bg-white/15 text-white',
+    },
+    {
+      title: 'Abrir ajustes',
+      description: 'Perfil, família, metas, tutoriais, tema e segurança.',
+      path: '/configuracoes',
+      icon: 'fa-sliders',
+      badge: 'Config',
+      className: 'bg-violet-600 text-white shadow-violet-600/20',
+      iconClass: 'bg-white/15 text-white',
+    },
+  ];
 
   const filtersPortal =
     document.getElementById('header-filters-portal') &&
@@ -229,6 +278,30 @@ const Dashboard = () => {
   return (
     <div className="max-w-[1400px] mx-auto space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-20">
       {filtersPortal}
+
+      <section id="tour-dashboard-actions" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+        {quickActions.map((item) => (
+          <button
+            key={item.title}
+            type="button"
+            onClick={() => navigate(item.path)}
+            className={`rounded-[28px] p-5 text-left shadow-lg transition-all hover:-translate-y-1 hover:shadow-xl ${item.className}`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <span className="inline-flex rounded-full bg-white/12 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-white/85">
+                  {item.badge}
+                </span>
+                <h3 className="mt-4 text-xl font-black">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/80">{item.description}</p>
+              </div>
+              <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${item.iconClass}`}>
+                <i className={`fa-solid ${item.icon} text-lg`} />
+              </div>
+            </div>
+          </button>
+        ))}
+      </section>
 
       <div id="tour-assistente" className={`rounded-2xl p-4 sm:p-5 flex gap-4 items-start sm:items-center shadow-sm border ${insightTheme.container}`}>
         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${insightTheme.icon}`}>

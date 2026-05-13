@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { AdminRepository, CategoriaConfig } from '../../services/db/AdminRepository';
 
 export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
@@ -10,6 +12,7 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
   const [tipo, setTipo] = useState<'despesa'|'receita'>('despesa');
   const [corHex, setCorHex] = useState('#3b82f6');
   const [icone, setIcone] = useState('fa-tags');
+  const [categoryToDelete, setCategoryToDelete] = useState<CategoriaConfig | null>(null);
 
   useEffect(() => {
     const unsubscribe = AdminRepository.listenCategorias((data) => {
@@ -40,10 +43,9 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
   };
 
   const handleDelete = async (id: string) => {
-    if(confirm('Atenção! Ao deletar, lançamentos com essa categoria podem perder a referência visual. Confirma exclusão?')) {
-      await AdminRepository.deleteCategoria(id);
-    }
-  }
+    const item = categorias.find((categoria) => categoria.id === id) || null;
+    setCategoryToDelete(item);
+  };
 
   if (loading) {
     return <div className="p-8 text-slate-500 animate-pulse">Carregando Módulo Admin...</div>;
@@ -51,6 +53,22 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
 
   return (
     <div className={hideHeader ? "" : "p-8 max-w-4xl mx-auto"}>
+      <ConfirmDialog
+        open={Boolean(categoryToDelete)}
+        title="Excluir esta categoria?"
+        description={categoryToDelete ? `Ao remover "${categoryToDelete.nome}", alguns lançamentos podem perder referência visual.` : ''}
+        confirmLabel="Excluir categoria"
+        tone="danger"
+        onClose={() => setCategoryToDelete(null)}
+        onConfirm={() => {
+          if (!categoryToDelete) return;
+          const categoryId = categoryToDelete.id;
+          setCategoryToDelete(null);
+          void AdminRepository.deleteCategoria(categoryId)
+            .then(() => toast.success('Categoria excluída.'))
+            .catch(() => toast.error('Não foi possível excluir a categoria.'));
+        }}
+      />
       {!hideHeader && (
         <div className="mb-8">
           <h1 className="text-3xl font-black text-slate-800 tracking-tight">Gestão de Categorias</h1>

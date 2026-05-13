@@ -7,13 +7,26 @@ export interface UserConfig {
   saldoCaixaPCD: number;
   tema?: 'light' | 'dark';
   showSystemTutorial?: boolean;
+  showDashboardTutorial?: boolean;
+  showReceitasTutorial?: boolean;
+  showDespesasTutorial?: boolean;
+  showInvestimentosTutorial?: boolean;
+  showCartoesTutorial?: boolean;
+  showSettingsTutorial?: boolean;
 }
 
 const DEFAULT_CONFIG: UserConfig = {
   uid: '',
   metaGlobalGastos: 15000,
   saldoCaixaPCD: 0,
-  showSystemTutorial: true
+  tema: 'light',
+  showSystemTutorial: true,
+  showDashboardTutorial: true,
+  showReceitasTutorial: true,
+  showDespesasTutorial: true,
+  showInvestimentosTutorial: true,
+  showCartoesTutorial: true,
+  showSettingsTutorial: true,
 };
 
 export class ConfigRepository {

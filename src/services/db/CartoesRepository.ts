@@ -1,4 +1,4 @@
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export interface Cartao {
@@ -46,5 +46,32 @@ export class CartoesRepository {
       });
       callback(data);
     });
+  }
+
+  async addCartao(data: Omit<Cartao, 'id' | 'userId'>) {
+    await addDoc(this.collectionRef, {
+      ...data,
+      userId: this.userId,
+      limite: Number(data.limite || 0),
+      fechamento: Number(data.fechamento || data.diaFechamento || 1),
+      vencimento: Number(data.vencimento || data.diaVencimento || 1),
+      diaFechamento: Number(data.fechamento || data.diaFechamento || 1),
+      diaVencimento: Number(data.vencimento || data.diaVencimento || 1),
+    });
+  }
+
+  async updateCartao(id: string, data: Partial<Omit<Cartao, 'id' | 'userId'>>) {
+    await updateDoc(doc(db, 'cartoes', id), {
+      ...data,
+      limite: Number(data.limite || 0),
+      fechamento: Number(data.fechamento || data.diaFechamento || 1),
+      vencimento: Number(data.vencimento || data.diaVencimento || 1),
+      diaFechamento: Number(data.fechamento || data.diaFechamento || 1),
+      diaVencimento: Number(data.vencimento || data.diaVencimento || 1),
+    });
+  }
+
+  async deleteCartao(id: string) {
+    await deleteDoc(doc(db, 'cartoes', id));
   }
 }

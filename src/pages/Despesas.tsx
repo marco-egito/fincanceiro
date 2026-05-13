@@ -1,5 +1,7 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TableSkeleton } from '../components/Skeletons';
 import { DespesasRepository, Despesa } from '../services/db/DespesasRepository';
 import { useAuth } from '../context/AuthContext';
@@ -49,6 +51,7 @@ export const Despesas = () => {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<FilterState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [despesaToDelete, setDespesaToDelete] = useState<Despesa | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -139,6 +142,23 @@ export const Despesas = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
+      <ConfirmDialog
+        open={Boolean(despesaToDelete)}
+        title="Excluir esta despesa?"
+        description={despesaToDelete ? `A despesa "${despesaToDelete.descricao}" será removida do histórico financeiro.` : ''}
+        confirmLabel="Excluir despesa"
+        tone="danger"
+        onClose={() => setDespesaToDelete(null)}
+        onConfirm={() => {
+          if (!currentUser || !despesaToDelete?.id) return;
+          const despesaId = despesaToDelete.id;
+          setDespesaToDelete(null);
+          void new DespesasRepository(currentUser.uid)
+            .deleteDespesa(despesaId)
+            .then(() => toast.success('Despesa excluída.'))
+            .catch(() => toast.error('Não foi possível excluir a despesa.'));
+        }}
+      />
       
       {/* FILTROS INJETADOS NO CABEÇALHO GLOBAL (somente mês/ano/família) */}
       {document.getElementById('header-filters-portal') && createPortal(
@@ -148,8 +168,40 @@ export const Despesas = () => {
         document.getElementById('header-filters-portal')!
       )}
 
+      <section id="tour-despesas-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-50 text-red-700">
+              Guia rápido das despesas
+            </span>
+            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
+              Concentre gastos, faturas e conciliação na mesma operação.
+            </h2>
+            <p className="text-sm lg:text-base text-slate-500 mt-3">
+              Esta tela organiza sua rotina de saída em quatro movimentos: buscar, lançar despesa, pagar fatura e importar PDF para conciliar melhor o mês.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
+            {[
+              { step: '1', title: 'Filtre', text: 'Encontre um gasto anterior ou revise o período selecionado.' },
+              { step: '2', title: 'Execute', text: 'Escolha entre lançar despesa, pagar fatura ou importar PDF.' },
+              { step: '3', title: 'Acompanhe', text: 'A leitura do histórico ficou melhor no desktop e no celular.' },
+            ].map((item) => (
+              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
+                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
+                  {item.step}
+                </div>
+                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
+                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div id="tour-despesas-actions" className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex-1 relative w-full md:w-auto">
            <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
            <input 
@@ -177,7 +229,7 @@ export const Despesas = () => {
       {loading ? (
         <TableSkeleton rows={6} />
       ) : (
-        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+        <div id="tour-despesas-table" className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -228,12 +280,7 @@ export const Despesas = () => {
                                <i className="fa-solid fa-pen"></i>
                             </button>
                             <button 
-                               onClick={async () => {
-                                  if(window.confirm('Excluir esta despesa?')) {
-                                     const repo = new DespesasRepository(currentUser!.uid);
-                                     await repo.deleteDespesa(despesa.id!);
-                                  }
-                               }} 
+                               onClick={() => setDespesaToDelete(despesa)} 
                                className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-full transition-colors" title="Excluir Despesa"
                             >
                                <i className="fa-solid fa-trash"></i>
@@ -286,12 +333,7 @@ export const Despesas = () => {
                    </div>
                    <div className="flex justify-end gap-2 mt-1">
                       <button className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs"><i className="fa-solid fa-pen mr-1"></i> Editar</button>
-                      <button onClick={async () => {
-                         if(window.confirm('Excluir esta despesa?')) {
-                            const repo = new DespesasRepository(currentUser!.uid);
-                            await repo.deleteDespesa(despesa.id!);
-                         }
-                      }} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
+                      <button onClick={() => setDespesaToDelete(despesa)} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
                    </div>
                 </div>
               ))}

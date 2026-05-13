@@ -1,4 +1,4 @@
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export interface ContaBancaria {
@@ -34,5 +34,24 @@ export class ContasRepository {
       const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as ContaBancaria);
       callback(data);
     });
+  }
+
+  async addConta(data: Omit<ContaBancaria, 'id' | 'userId'>) {
+    await addDoc(this.collectionRef, {
+      ...data,
+      userId: this.userId,
+      saldoInicial: Number(data.saldoInicial || 0),
+    });
+  }
+
+  async updateConta(id: string, data: Partial<Omit<ContaBancaria, 'id' | 'userId'>>) {
+    await updateDoc(doc(db, 'contas', id), {
+      ...data,
+      saldoInicial: Number(data.saldoInicial || 0),
+    });
+  }
+
+  async deleteConta(id: string) {
+    await deleteDoc(doc(db, 'contas', id));
   }
 }

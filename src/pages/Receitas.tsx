@@ -1,5 +1,7 @@
 import { useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TransactionModal } from '../components/TransactionModal';
 import { TableSkeleton } from '../components/Skeletons';
 import { ReceitasRepository, Receita } from '../services/db/ReceitasRepository';
@@ -50,6 +52,7 @@ export const Receitas = () => {
   const [categorias, setCategorias] = useState<Record<string, CategoriaConfig>>({});
   const [filters, setFilters] = useState<FilterState | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [receitaToDelete, setReceitaToDelete] = useState<Receita | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -135,6 +138,23 @@ export const Receitas = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
       <TransactionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} type="receita" />
+      <ConfirmDialog
+        open={Boolean(receitaToDelete)}
+        title="Excluir esta receita?"
+        description={receitaToDelete ? `A receita "${receitaToDelete.descricao}" será removida do histórico financeiro.` : ''}
+        confirmLabel="Excluir receita"
+        tone="danger"
+        onClose={() => setReceitaToDelete(null)}
+        onConfirm={() => {
+          if (!currentUser || !receitaToDelete?.id) return;
+          const receitaId = receitaToDelete.id;
+          setReceitaToDelete(null);
+          void new ReceitasRepository(currentUser.uid)
+            .deleteReceita(receitaId)
+            .then(() => toast.success('Receita excluída.'))
+            .catch(() => toast.error('Não foi possível excluir a receita.'));
+        }}
+      />
 
       {/* FILTROS INJETADOS NO CABEÇALHO GLOBAL (somente mês/ano/família) */}
       {document.getElementById('header-filters-portal') && createPortal(
@@ -143,6 +163,38 @@ export const Receitas = () => {
         </div>,
         document.getElementById('header-filters-portal')!
       )}
+
+      <section id="tour-receitas-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700">
+              Guia rápido das receitas
+            </span>
+            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
+              Registre entradas e encontre ganhos antigos sem esforço.
+            </h2>
+            <p className="text-sm lg:text-base text-slate-500 mt-3">
+              A lógica desta tela é simples: buscar, lançar e revisar. Ela foi organizada para deixar o cadastro principal evidente e o histórico do período fácil de consultar.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
+            {[
+              { step: '1', title: 'Busque', text: 'Encontre salário, freelance, aluguel ou qualquer ganho anterior.' },
+              { step: '2', title: 'Cadastre', text: 'Use o botão principal para registrar uma nova entrada rapidamente.' },
+              { step: '3', title: 'Revise', text: 'A tabela mostra o período filtrado de forma mais clara em qualquer tela.' },
+            ].map((item) => (
+              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
+                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
+                  {item.step}
+                </div>
+                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
+                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -221,12 +273,7 @@ export const Receitas = () => {
                                <i className="fa-solid fa-pen"></i>
                             </button>
                             <button 
-                               onClick={async () => {
-                                  if(window.confirm('Excluir esta receita?')) {
-                                     const repo = new ReceitasRepository(currentUser!.uid);
-                                     await repo.deleteReceita(receita.id!);
-                                  }
-                               }} 
+                               onClick={() => setReceitaToDelete(receita)} 
                                className="text-slate-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-full transition-colors" title="Excluir Receita"
                             >
                                <i className="fa-solid fa-trash"></i>
@@ -279,12 +326,7 @@ export const Receitas = () => {
                    </div>
                    <div className="flex justify-end gap-2 mt-1">
                       <button className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs"><i className="fa-solid fa-pen mr-1"></i> Editar</button>
-                      <button onClick={async () => {
-                         if(window.confirm('Excluir esta receita?')) {
-                            const repo = new ReceitasRepository(currentUser!.uid);
-                            await repo.deleteReceita(receita.id!);
-                         }
-                      }} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
+                      <button onClick={() => setReceitaToDelete(receita)} className="w-10 flex items-center justify-center rounded-lg bg-red-50 text-red-600 font-bold"><i className="fa-solid fa-trash"></i></button>
                    </div>
                 </div>
               ))}
