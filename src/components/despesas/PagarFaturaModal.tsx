@@ -3,38 +3,13 @@ import toast from 'react-hot-toast';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import { Cartao, CartoesRepository } from '../../services/db/CartoesRepository';
 import { DespesasRepository } from '../../services/db/DespesasRepository';
+import { buildInvoiceWindow } from '../../services/db/faturaRules';
 import { useAuth } from '../../context/AuthContext';
 
 interface PagarFaturaModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-const buildInvoiceWindow = (monthRef: string, fechamento: number, vencimento: number) => {
-  const [year, month] = monthRef.split('-').map(Number);
-  const currentMonthStart = new Date(year, month - 1, 1);
-  const nextMonthStart = new Date(year, month, 1);
-
-  const closingDate = new Date(currentMonthStart);
-  closingDate.setDate(fechamento);
-
-  const startDate = new Date(currentMonthStart);
-  startDate.setMonth(startDate.getMonth() - 1);
-  startDate.setDate(fechamento + 1);
-
-  const endDate = new Date(closingDate);
-  const dueDate = new Date(nextMonthStart);
-  dueDate.setDate(vencimento);
-
-  const toIso = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-  return {
-    startDate: toIso(startDate),
-    endDate: toIso(endDate),
-    dueDate: toIso(dueDate),
-  };
-};
 
 export const PagarFaturaModal = ({ isOpen, onClose }: PagarFaturaModalProps) => {
   const { currentUser } = useAuth();

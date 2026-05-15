@@ -1,13 +1,21 @@
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../services/firebase';
-
-interface ExportCollectionResult<T = Record<string, unknown>> {
-  count: number;
-  items: T[];
-}
+import {
+  buildFinanceCsvDatasets,
+  collectCounts,
+  convertRowsToCsv,
+  type ExportCollectionResult,
+  type FinanceBackupData,
+  formatBackupBaseName,
+} from './exportFinanceBackupRules';
 
 export interface FinanceBackupSummary {
   fileName: string;
+  counts: Record<string, number>;
+}
+
+export interface FinanceCsvExportSummary {
+  fileNames: string[];
   counts: Record<string, number>;
 }
 
@@ -48,6 +56,14 @@ const sanitizeSnapshotData = (value: unknown): unknown => {
   return value;
 };
 
+const asRecord = (value: unknown): Record<string, unknown> => {
+  if (typeof value === 'object' && value !== null) {
+    return value as Record<string, unknown>;
+  }
+
+  return { value };
+};
+
 async function exportOwnedCollection(userId: string, collectionName: string): Promise<ExportCollectionResult> {
   const snapshot = await getDocs(query(collection(db, collectionName), where('userId', '==', userId)));
 
@@ -55,13 +71,13 @@ async function exportOwnedCollection(userId: string, collectionName: string): Pr
     count: snapshot.size,
     items: snapshot.docs.map((docSnapshot) => ({
       id: docSnapshot.id,
-      ...sanitizeSnapshotData(docSnapshot.data()),
+      ...asRecord(sanitizeSnapshotData(docSnapshot.data())),
     })),
   };
 }
 
-function triggerJsonDownload(fileName: string, payload: unknown) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+function triggerDownload(fileName: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -69,25 +85,28 @@ function triggerJsonDownload(fileName: string, payload: unknown) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function exportFinanceBackup(userId: string): Promise<FinanceBackupSummary> {
+async function buildFinanceBackupData(userId: string): Promise<FinanceBackupData> {
   const userSnapshot = await getDoc(doc(db, 'users', userId));
   const configSnapshot = await getDoc(doc(db, 'user_configs', userId));
 
-  const userData = userSnapshot.exists() ? sanitizeSnapshotData(userSnapshot.data()) : null;
-  const configData = configSnapshot.exists() ? sanitizeSnapshotData(configSnapshot.data()) : null;
+  const userData = userSnapshot.exists() ? asRecord(sanitizeSnapshotData(userSnapshot.data())) : null;
+  const configData = configSnapshot.exists() ? asRecord(sanitizeSnapshotData(configSnapshot.data())) : null;
 
-  const linkedMemberIds = Array.isArray((userData as { connectedMembers?: unknown[] } | null)?.connectedMembers)
-    ? ((userData as { connectedMembers?: string[] }).connectedMembers || []).filter((memberId) => memberId !== userId)
+  const linkedMemberIds = Array.isArray(userData?.connectedMembers)
+    ? (userData.connectedMembers as string[]).filter((memberId) => memberId !== userId)
     : [];
 
   const familyMembers = await Promise.all(
     linkedMemberIds.map(async (memberId) => {
       const memberSnapshot = await getDoc(doc(db, 'users', memberId));
       return memberSnapshot.exists()
-        ? { id: memberSnapshot.id, ...sanitizeSnapshotData(memberSnapshot.data()) }
+        ? {
+            id: memberSnapshot.id,
+            ...asRecord(sanitizeSnapshotData(memberSnapshot.data())),
+          }
         : { id: memberId, missing: true };
     })
   );
@@ -104,12 +123,9 @@ export async function exportFinanceBackup(userId: string): Promise<FinanceBackup
     return acc;
   }, {});
 
-  const generatedAt = new Date();
-  const fileName = `financeiro-backup-${generatedAt.toISOString().slice(0, 10)}.json`;
-
-  const payload = {
+  return {
     version: 1,
-    generatedAt: generatedAt.toISOString(),
+    generatedAt: new Date().toISOString(),
     ownerUserId: userId,
     profile: userData ? { id: userId, ...userData } : null,
     config: configData ? { id: userId, ...configData } : null,
@@ -118,16 +134,39 @@ export async function exportFinanceBackup(userId: string): Promise<FinanceBackup
     },
     collections,
   };
+}
 
-  triggerJsonDownload(fileName, payload);
+export async function exportFinanceBackup(userId: string): Promise<FinanceBackupSummary> {
+  const data = await buildFinanceBackupData(userId);
+  const baseName = formatBackupBaseName(data.generatedAt);
+  const fileName = `${baseName}.json`;
+
+  triggerDownload(fileName, JSON.stringify(data, null, 2), 'application/json;charset=utf-8');
 
   return {
     fileName,
-    counts: {
-      users: userData ? 1 : 0,
-      user_configs: configData ? 1 : 0,
-      family_members: familyMembers.length,
-      ...Object.fromEntries(Object.entries(collections).map(([collectionName, result]) => [collectionName, result.count])),
-    },
+    counts: collectCounts(data),
+  };
+}
+
+export async function exportFinanceBackupCsv(userId: string): Promise<FinanceCsvExportSummary> {
+  const data = await buildFinanceBackupData(userId);
+  const baseName = formatBackupBaseName(data.generatedAt);
+  const datasets = buildFinanceCsvDatasets(data);
+
+  const fileNames = datasets
+    .filter((dataset) => dataset.rows.length > 0)
+    .map((dataset, index) => {
+      const fileName = `${baseName}-${dataset.name}.csv`;
+      const csv = convertRowsToCsv(dataset.rows);
+      window.setTimeout(() => {
+        triggerDownload(fileName, csv, 'text/csv;charset=utf-8');
+      }, index * 120);
+      return fileName;
+    });
+
+  return {
+    fileNames,
+    counts: collectCounts(data),
   };
 }

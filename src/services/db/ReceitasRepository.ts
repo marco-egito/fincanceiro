@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { clampPageSize, PageRequest, PageResult } from './pagination';
+import { buildReceitaPayload } from './receitasRules';
 
 export interface Receita {
   id?: string;
@@ -98,9 +99,7 @@ export class ReceitasRepository {
     const batch = writeBatch(db);
 
     batch.set(newDoc, {
-      ...receita,
-      userId: this.userId,
-      valor: Number(receita.valor),
+      ...buildReceitaPayload(this.userId, receita),
       createdAt: serverTimestamp(),
     });
 

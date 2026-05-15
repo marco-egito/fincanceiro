@@ -1,4 +1,4 @@
-export type ImportSourceType = 'ofx' | 'csv';
+export type ImportSourceType = 'ofx' | 'csv' | 'invoice_pdf';
 
 export interface ImportIdentityInput {
   origem: ImportSourceType;

@@ -863,3 +863,61 @@ input[type="number"] {
 .dark .sidebar-overlay {
   background: rgba(2, 6, 23, 0.75);
 }
+
+.dark .bg-blue-50 {
+  background-color: rgba(37, 99, 235, 0.14) !important;
+}
+
+.dark .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+.dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.14) !important;
+}
+
+.dark .bg-purple-50 {
+  background-color: rgba(147, 51, 234, 0.14) !important;
+}
+
+.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+.dark .border-blue-100,
+.dark .border-emerald-100,
+.dark .border-red-100,
+.dark .border-purple-100,
+.dark .border-amber-100 {
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+.dark .text-blue-700,
+.dark .text-blue-600 {
+  color: #93c5fd !important;
+}
+
+.dark .text-emerald-700,
+.dark .text-emerald-600 {
+  color: #6ee7b7 !important;
+}
+
+.dark .text-red-700,
+.dark .text-red-600 {
+  color: #fca5a5 !important;
+}
+
+.dark .text-purple-700,
+.dark .text-purple-600 {
+  color: #d8b4fe !important;
+}
+
+.dark .text-amber-700,
+.dark .text-amber-600 {
+  color: #fcd34d !important;
+}
+
+.dark .bg-slate-800,
+.dark .bg-slate-900 {
+  background-color: #0b1220 !important;
+}

@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { buildContaCreatePayload, buildContaUpdatePayload, normalizeContaRecord } from './contasRules';
 
 export interface ContaBancaria {
   id?: string;
@@ -31,24 +32,17 @@ export class ContasRepository {
     );
 
     return onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as ContaBancaria);
+      const data = snapshot.docs.map((doc) => normalizeContaRecord({ id: doc.id, ...doc.data() }));
       callback(data);
     });
   }
 
   async addConta(data: Omit<ContaBancaria, 'id' | 'userId'>) {
-    await addDoc(this.collectionRef, {
-      ...data,
-      userId: this.userId,
-      saldoInicial: Number(data.saldoInicial || 0),
-    });
+    await addDoc(this.collectionRef, buildContaCreatePayload(this.userId, data));
   }
 
   async updateConta(id: string, data: Partial<Omit<ContaBancaria, 'id' | 'userId'>>) {
-    await updateDoc(doc(db, 'contas', id), {
-      ...data,
-      saldoInicial: Number(data.saldoInicial || 0),
-    });
+    await updateDoc(doc(db, 'contas', id), buildContaUpdatePayload(data));
   }
 
   async deleteConta(id: string) {

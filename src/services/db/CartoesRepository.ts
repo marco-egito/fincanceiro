@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { buildCartaoCreatePayload, buildCartaoUpdatePayload, normalizeCartaoRecord } from './cartoesRules';
 
 export interface Cartao {
   id?: string;
@@ -35,40 +36,17 @@ export class CartoesRepository {
     );
 
     return onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => {
-        const d = doc.data();
-        return {
-          id: doc.id,
-          ...d,
-          fechamento: d.fechamento || d.diaFechamento || 1,
-          vencimento: d.vencimento || d.diaVencimento || 1,
-        } as Cartao;
-      });
+      const data = snapshot.docs.map((doc) => normalizeCartaoRecord({ id: doc.id, ...doc.data() }));
       callback(data);
     });
   }
 
   async addCartao(data: Omit<Cartao, 'id' | 'userId'>) {
-    await addDoc(this.collectionRef, {
-      ...data,
-      userId: this.userId,
-      limite: Number(data.limite || 0),
-      fechamento: Number(data.fechamento || data.diaFechamento || 1),
-      vencimento: Number(data.vencimento || data.diaVencimento || 1),
-      diaFechamento: Number(data.fechamento || data.diaFechamento || 1),
-      diaVencimento: Number(data.vencimento || data.diaVencimento || 1),
-    });
+    await addDoc(this.collectionRef, buildCartaoCreatePayload(this.userId, data));
   }
 
   async updateCartao(id: string, data: Partial<Omit<Cartao, 'id' | 'userId'>>) {
-    await updateDoc(doc(db, 'cartoes', id), {
-      ...data,
-      limite: Number(data.limite || 0),
-      fechamento: Number(data.fechamento || data.diaFechamento || 1),
-      vencimento: Number(data.vencimento || data.diaVencimento || 1),
-      diaFechamento: Number(data.fechamento || data.diaFechamento || 1),
-      diaVencimento: Number(data.vencimento || data.diaVencimento || 1),
-    });
+    await updateDoc(doc(db, 'cartoes', id), buildCartaoUpdatePayload(data));
   }
 
   async deleteCartao(id: string) {

@@ -16,9 +16,10 @@ import {
 } from 'firebase/firestore';
 import { db, functions } from '../firebase';
 import { httpsCallable } from 'firebase/functions';
-import { addMonthsToIsoDate, todayIsoDate } from '../../utils/date';
 import { commitInChunks } from '../../utils/firestoreBatch';
 import { clampPageSize, PageRequest, PageResult } from './pagination';
+import { buildDespesaParcelas, shouldDeleteDespesaInCascade } from './despesasRules';
+import { buildInvoicePaymentPayload } from './faturaRules';
 
 export interface Despesa {
   id?: string;
@@ -108,49 +109,15 @@ export class DespesasRepository {
   }
 
   async addDespesa(data: Partial<Despesa> & { parcelasPagas?: number }) {
-    const valObj = Number(data.valor) || 0;
-    const parc = Number(data.totalParcelas) || 1;
-    const parcPagas = Number(data.parcelasPagas) || 0;
-
-    const valP = valObj / parc;
-    const isP = parc > 1;
-    const baseDate = data.data || todayIsoDate();
-    const cId = isP ? doc(this.collectionRef).id : undefined;
-    const parcelas = Array.from({ length: parc }, (_, index) => {
-      let statusParcela = data.status || 'pendente';
-      let pagoParcela = data.pago || false;
-
-      if (data.formaPagamento === 'cartao_credito') {
-        if (index < parcPagas) {
-          statusParcela = 'pago';
-          pagoParcela = true;
-        } else {
-          statusParcela = 'pendente';
-          pagoParcela = false;
-        }
-      }
-
-      const newDoc = doc(this.collectionRef);
-      const docPayload = { ...data };
-      delete docPayload.parcelasPagas;
-
-      return {
-        ref: newDoc,
-        payload: {
-          ...docPayload,
-          userId: this.userId,
-          descricao: `${data.descricao}${isP ? ` (${index + 1}/${parc})` : ''}`,
-          valor: parseFloat(valP.toFixed(2)),
-          data: addMonthsToIsoDate(baseDate, index),
-          status: statusParcela,
-          pago: pagoParcela,
-          parcelaAtual: index + 1,
-          totalParcelas: parc,
-          compraId: cId,
-          createdAt: serverTimestamp(),
-        },
-      };
-    });
+    const totalParcelas = Number(data.totalParcelas) || 1;
+    const compraId = totalParcelas > 1 ? doc(this.collectionRef).id : undefined;
+    const parcelas = buildDespesaParcelas(data, this.userId, compraId).map((payload) => ({
+      ref: doc(this.collectionRef),
+      payload: {
+        ...payload,
+        createdAt: serverTimestamp(),
+      },
+    }));
 
     await commitInChunks(db, parcelas, (batch, parcela) => {
       batch.set(parcela.ref, parcela.payload);
@@ -190,16 +157,17 @@ export class DespesasRepository {
     endDate: string
   ): Promise<void> {
     const processarFatura = httpsCallable(functions, 'pagarFaturaCartao');
-    await processarFatura({
-      cartaoId,
-      nomeCartao,
-      mesReferencia,
-      valorPago,
-      valorTotalFatura,
-      startDate,
-      endDate,
-      ownerUserId: this.userId,
-    });
+    await processarFatura(
+      buildInvoicePaymentPayload(this.userId, {
+        cartaoId,
+        nomeCartao,
+        mesReferencia,
+        valorPago,
+        valorTotalFatura,
+        startDate,
+        endDate,
+      })
+    );
   }
 
   async deleteDespesa(id: string) {
@@ -212,9 +180,9 @@ export class DespesasRepository {
 
      const despesa = snapshot.data() as Despesa;
 
-     if (despesa.compraId && (despesa.totalParcelas || 0) > 1) {
+     if (shouldDeleteDespesaInCascade(despesa)) {
        await this.deleteCascataBackend({
-         compraId: despesa.compraId,
+         compraId: despesa.compraId!,
          ownerUserId: despesa.userId,
          parcelaAtual: despesa.parcelaAtual ?? 1,
        });

@@ -1,11 +1,27 @@
 import React, { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { Despesa, DespesasRepository } from '../services/db/DespesasRepository';
 import { Cartao, CartoesRepository } from '../services/db/CartoesRepository';
 import { toast } from 'react-hot-toast';
 import * as pdfjsLib from 'pdfjs-dist';
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
+import { db } from '../services/firebase';
+import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
+import { commitInChunks } from '../utils/firestoreBatch';
+import { findExistingImportRegistryIds } from '../utils/importRegistry';
+import {
+  buildInvoiceImportCommitItems,
+  buildInvoiceImportDrafts,
+  extractInvoiceLinesFromText,
+  filterInvoiceCandidateExpenses,
+  reconcileInvoiceLines,
+  summarizeInvoiceImportDrafts,
+  summarizeInvoiceConciliation,
+  type InvoiceImportDraft,
+  type LinhaFaturaConciliacao,
+} from '../features/conciliacao/conciliacaoFaturaRules';
 
 // Inicializa a instância do web worker de forma nativa e protegida pelo próprio compilador do Vite
 pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
@@ -13,15 +29,7 @@ pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onImportComplete: () => void;
-}
-
-interface LinhaFatura {
-  id: string;
-  dataStr: string;
-  descricao: string;
-  valor: number;
-  matchDespesaId?: string; // ID da despesa local se casar
+  onImportComplete: (result: { importedCount: number; duplicateCount: number }) => void;
 }
 
 interface PdfExtractionConfig {
@@ -38,9 +46,11 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
   const dialogRef = useDialogAccessibility(isOpen, onClose);
   
   const [loading, setLoading] = useState(false);
-  const [linhasFatura, setLinhasFatura] = useState<LinhaFatura[]>([]);
+  const [linhasFatura, setLinhasFatura] = useState<LinhaFaturaConciliacao[]>([]);
+  const [importDrafts, setImportDrafts] = useState<InvoiceImportDraft[]>([]);
   const [despesasLocais, setDespesasLocais] = useState<Despesa[]>([]);
   const [etapa, setEtapa] = useState<'upload' | 'conciliacao'>('upload');
+  const [categorias, setCategorias] = useState<CategoriaConfig[]>([]);
   
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [selectedCartao, setSelectedCartao] = useState<string>('');
@@ -50,8 +60,29 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
     if (!currentUser) return;
     const repo = new CartoesRepository(currentUser.uid);
     const unsub = repo.listenCartoes((data) => setCartoes(data));
-    return () => unsub();
+    const unsubCategorias = AdminRepository.listenCategorias((data) => {
+      setCategorias(data.filter((categoria) => categoria.ativo && categoria.tipo === 'despesa'));
+    });
+    return () => {
+      unsub();
+      unsubCategorias();
+    };
   }, [currentUser]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      return;
+    }
+
+    setLoading(false);
+    setLinhasFatura([]);
+    setImportDrafts([]);
+    setDespesasLocais([]);
+    setEtapa('upload');
+    setSenhaPdf('');
+  }, [isOpen]);
+
+  const selectedCartaoObj = cartoes.find((cartao) => cartao.id === selectedCartao) || null;
 
   const extrairTextoPdf = async (file: File) => {
     setLoading(true);
@@ -95,75 +126,10 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
   };
 
   const processarExtratoFatura = (texto: string) => {
-    const linhas: LinhaFatura[] = [];
-    // Consolida o texto numa linha única gigante para regex fluir
-    const textoLimpo = texto.replace(/\n|\r/g, ' ');
-    
-    console.log('--- DEBUG: TEXTO BRUTO DO PDF ---');
-    console.log(texto);
-    console.log('--- DEBUG: TEXTO LIMPO ---');
-    console.log(textoLimpo);
-    console.log('---------------------------------');
-
-    // Grupo 1: Datas Brasileiras (12/04, 12/04/2023, 12 ABR, 22 de jan. 2026)
-    // Grupo 2: Descrição (Texto até 80 chars)
-    // Grupo 3: Valor (R$ 1.500,00, + R$ 109,90, - 300,00, 100.50)
-    const regex = /(\d{2}\/\d{2}(?:\/\d{2,4})?|\d{2}\s+(?:de\s+)?(?:JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zA-Z]*(?:\.)?(?:\s+de\s+|\s+)?(?:\d{2,4})?)\s+(.{1,80}?)\s+((?:[-+]\s*)?(?:R\$\s*)?(?:\d{1,3}(?:[.,]\d{3})*|\d+)[.,]\d{2})/g;
-    
-    let match;
-    let idCounter = 1;
-    while ((match = regex.exec(textoLimpo)) !== null) {
-      const descLow = match[2].toLowerCase();
-      // Ignora apenas linhas que sejam explicitamente totais ou pagamentos globais da fatura
-      if(
-        descLow.includes('pagamento recebido') || 
-        descLow.includes('pagamento fatura') || 
-        descLow.includes('saldo anterior') || 
-        descLow.includes('pagamento efetuado') ||
-        descLow.includes('total fatura') ||
-        descLow.includes('total a pagar') ||
-        descLow.includes('fatura anterior') ||
-        descLow.includes('fatura atual') ||
-        descLow.includes('pagamento mínimo') ||
-        descLow.includes('limite total') ||
-        descLow.includes('limite disponível') ||
-        descLow.includes('saldo em aberto') ||
-        descLow.includes('período vigente') ||
-        descLow.includes('emissão e envio') ||
-        descLow.includes('alternativas de pagamento')
-      ) continue;
-      
-      let rawData = match[1];
-      // Limpa os hifens soltos no final da descrição que alguns bancos colocam como separador
-      let rawDesc = match[2].replace(/\s+[-+]\s*$/, '').trim();
-      let rawVal = match[3];
-
-      let cleanAmount = rawVal.replace(/[^\d.,]/g, '');
-      // Normaliza para formato float nativo do JS
-      if (/,(\d{2})$/.test(cleanAmount)) {
-          cleanAmount = cleanAmount.replace(/\./g, '').replace(',', '.');
-      } else if (/\.(\d{2})$/.test(cleanAmount)) {
-          cleanAmount = cleanAmount.replace(/,/g, '');
-      }
-      
-      let sinal = (rawVal.includes('-') || descLow.includes('desconto') || descLow.includes('estorno') || descLow.includes('cancelamento')) ? -1 : 1;
-      const valorLimpo = parseFloat(cleanAmount) * sinal;
-      
-      console.log('Match Encontrado -> Data:', rawData, '| Desc:', rawDesc, '| Valor Limpo:', valorLimpo);
-      
-      if (!isNaN(valorLimpo) && valorLimpo !== 0) {
-        linhas.push({
-          id: `pdf-${idCounter++}`,
-          dataStr: rawData.toUpperCase(),
-          descricao: rawDesc,
-          valor: valorLimpo
-        });
-      }
-    }
+    const linhas = extractInvoiceLinesFromText(texto);
 
     if (linhas.length === 0) {
-      console.warn('Regex não encontrou nada no texto acima.');
-      if (textoLimpo.trim().length < 50) {
+      if (texto.replace(/\s+/g, ' ').trim().length < 50) {
          toast.error('O PDF do seu banco está como IMAGEM/VETOR em vez de texto (comum no Banco Inter). O Leitor não consegue extrair.', { duration: 6000 });
       } else {
          toast.error('Nenhum gasto legível encontrado na fatura.');
@@ -175,35 +141,108 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
     buscarDespesasDoMes(linhas);
   };
 
-  const buscarDespesasDoMes = async (linhasLidas: LinhaFatura[]) => {
+  const buscarDespesasDoMes = async (linhasLidas: LinhaFaturaConciliacao[]) => {
     if(!currentUser) return;
     const repo = new DespesasRepository(currentUser.uid);
     // Para simplificar, busca todas (na vida real usaríamos o filtro de mês da fatura)
-    repo.listenDespesas('all', 'all', [currentUser.uid], (dados) => {
-       const despesasPossiveis = dados.filter(d => 
-         !d.pago && d.status !== 'pago' && d.formaPagamento === 'cartao_credito' && 
-         (selectedCartao ? d.cartaoId === selectedCartao : true)
-       );
-       // Auto-conciliar (Ajustar Match)
-       const linhasCon = [...linhasLidas];
-       
-       linhasCon.forEach(lf => {
-           // Encontra alguma despesa que tenha valor EXATAMENTE IGUAL ou muito próximo
-           const match = despesasPossiveis.find(d => Math.abs(d.valor - lf.valor) < 1);
-           if (match) {
-             lf.matchDespesaId = match.id;
-           }
-       });
+    const unsubscribe = repo.listenDespesas('all', 'all', [currentUser.uid], (dados) => {
+       const despesasPossiveis = filterInvoiceCandidateExpenses(dados, selectedCartao);
+       const linhasCon = reconcileInvoiceLines(linhasLidas, despesasPossiveis);
+       const drafts = buildInvoiceImportDrafts(linhasCon, dados, selectedCartao);
        
        setLinhasFatura(linhasCon);
+       setImportDrafts(drafts);
        setDespesasLocais(despesasPossiveis);
        setEtapa('conciliacao');
        setLoading(false);
+       unsubscribe();
     });
   };
 
   const excluirLinhaFatura = (idToRemove: string) => {
     setLinhasFatura(curr => curr.filter(l => l.id !== idToRemove));
+    setImportDrafts((current) => current.filter((draft) => draft.id !== idToRemove));
+  };
+
+  const updateDraft = (draftId: string, updates: Partial<InvoiceImportDraft>) => {
+    setImportDrafts((current) =>
+      current.map((draft) => (draft.id === draftId ? { ...draft, ...updates } : draft))
+    );
+  };
+
+  const handleImportarDiferencas = async () => {
+    if (!currentUser || !selectedCartaoObj) {
+      toast.error('Selecione um cartão válido antes de importar.');
+      return;
+    }
+
+    const importSummary = summarizeInvoiceImportDrafts(importDrafts);
+    if (importSummary.selectedCount === 0) {
+      toast.error('Nenhuma diferença selecionada para importar.');
+      return;
+    }
+
+    if (importSummary.missingCategoryCount > 0) {
+      toast.error('Defina a categoria de todas as diferenças selecionadas antes de importar.');
+      return;
+    }
+
+    const docsToPersist = buildInvoiceImportCommitItems({
+      userId: currentUser.uid,
+      cartaoId: selectedCartaoObj.id || selectedCartao,
+      nomeCartao: selectedCartaoObj.nome,
+      drafts: importDrafts,
+    });
+
+    if (docsToPersist.length === 0) {
+      toast.error('Nenhuma linha elegível foi encontrada para importação.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const existingRegistryIds = await findExistingImportRegistryIds(
+        db,
+        docsToPersist.map((item) => item.registryId)
+      );
+      const docsToImport = docsToPersist.filter((item) => !existingRegistryIds.has(item.registryId));
+      const duplicateCount = docsToPersist.length - docsToImport.length;
+
+      if (docsToImport.length === 0) {
+        toast('Todas as diferenças selecionadas já foram importadas anteriormente.');
+        setLoading(false);
+        return;
+      }
+
+      await commitInChunks(db, docsToImport, (batch, item) => {
+        const expenseRef = doc(collection(db, 'despesas'));
+        batch.set(expenseRef, {
+          ...item.expenseData,
+          createdAt: serverTimestamp(),
+          importedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'import_registry', item.registryId), {
+          ...item.registryData,
+          createdAt: serverTimestamp(),
+        });
+      }, 200);
+
+      onImportComplete({
+        importedCount: docsToImport.length,
+        duplicateCount,
+      });
+      toast.success(
+        duplicateCount > 0
+          ? `Fatura conciliada: ${docsToImport.length} novas despesas e ${duplicateCount} duplicadas ignoradas.`
+          : `Fatura conciliada com ${docsToImport.length} novas despesas.`
+      );
+      onClose();
+    } catch (error) {
+      console.error(error);
+      toast.error('Não foi possível importar as diferenças da fatura.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -220,6 +259,9 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
   };
 
   if (!isOpen) return null;
+
+  const resumoConciliacao = summarizeInvoiceConciliation(linhasFatura);
+  const resumoImportacao = summarizeInvoiceImportDrafts(importDrafts);
 
   return (
     <>
@@ -316,12 +358,33 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
                    <h3 className="font-black text-slate-700 flex items-center gap-2"><i className="fa-solid fa-file-invoice text-slate-400"></i> Lidos da Fatura (Banco)</h3>
                    <span className="text-xs font-bold text-slate-400 bg-white px-2 py-1 rounded-full shadow-sm">PDF Original</span>
                  </div>
-                 <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex flex-col gap-2">
-                   {linhasFatura.map((linha) => (
+                <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex flex-col gap-2">
+                  {importDrafts.map((linha) => (
                      <div key={linha.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex justify-between items-center">
-                        <div className="flex flex-col">
+                        <div className="flex flex-1 flex-col">
                            <span className="text-xs font-black text-slate-800">{linha.descricao}</span>
                            <span className="text-[10px] font-bold text-slate-400">{linha.dataStr}</span>
+                           {linha.importable && (
+                             <div className="mt-2 flex flex-col gap-2">
+                               <select
+                                 value={linha.categoriaId}
+                                 onChange={(event) => updateDraft(linha.id, { categoriaId: event.target.value, ignorar: false })}
+                                 className="w-full max-w-xs rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+                               >
+                                 <option value="">Selecione a categoria da diferença...</option>
+                                 {categorias.map((categoria) => (
+                                   <option key={categoria.id} value={categoria.id}>
+                                     {categoria.nome}
+                                   </option>
+                                 ))}
+                               </select>
+                               {linha.suggestedCategoriaId && (
+                                 <span className="text-[10px] font-bold text-purple-500">
+                                   Sugestão automática aplicada com base no seu histórico.
+                                 </span>
+                               )}
+                             </div>
+                           )}
                         </div>
                         <div className="flex items-center gap-3">
                            <span className={`font-black ${linha.valor < 0 ? 'text-blue-600' : 'text-slate-700'}`}>
@@ -335,9 +398,25 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
                              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 shadow-inner" title="Deu Match Pelo Valor!">
                                <i className="fa-solid fa-link"></i>
                              </div>
+                           ) : linha.importable ? (
+                             <button
+                               type="button"
+                               onClick={() => updateDraft(linha.id, { ignorar: !linha.ignorar })}
+                               className={`w-auto min-w-[42px] px-2 h-8 rounded-full flex items-center justify-center shrink-0 shadow-inner text-[10px] font-black transition-colors ${
+                                 linha.ignorar
+                                   ? 'bg-slate-200 text-slate-600'
+                                   : 'bg-orange-100 text-orange-600'
+                               }`}
+                               title={linha.ignorar ? 'Ignorada da importação' : 'Será importada como nova despesa'}
+                             >
+                               {linha.ignorar ? 'Ign.' : <i className="fa-solid fa-plus" />}
+                             </button>
                            ) : (
-                             <div className="w-8 h-8 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 shadow-inner" title="Gasto Novo (A Injetar)">
-                               <i className="fa-solid fa-plus"></i>
+                             <div
+                               className="w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 shadow-inner"
+                               title="Linha sem data confiável para importação automática"
+                             >
+                               <i className="fa-solid fa-triangle-exclamation"></i>
                              </div>
                            )}
                            <button 
@@ -385,16 +464,21 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
              
              <div className="p-4 md:p-6 bg-white border-t border-slate-100 flex items-center justify-between shadow-[0_-15px_30px_-15px_rgba(0,0,0,0.1)] relative z-10">
                 <div className="hidden md:flex flex-col">
-                   <p className="text-xs font-bold text-slate-400"><i className="fa-solid fa-info-circle"></i> O sistema irá salvar automaticamente o que tem botão laranja (+). Os verdes já estão certos.</p>
+                   <p className="text-xs font-bold text-slate-400">
+                     <i className="fa-solid fa-info-circle"></i> {resumoConciliacao.matchedCount} conciliadas, {resumoConciliacao.unmatchedCount} ainda pendentes e {resumoConciliacao.creditCount} créditos/descontos detectados.
+                   </p>
+                   <p className="mt-1 text-xs font-bold text-slate-400">
+                     <i className="fa-solid fa-wand-magic-sparkles"></i> {resumoImportacao.selectedCount} diferenças selecionadas para importar e {resumoImportacao.missingCategoryCount} ainda sem categoria.
+                   </p>
                 </div>
                 <div className="flex w-full md:w-auto gap-3">
-                   <button onClick={() => setEtapa('upload')} className="px-6 py-4 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition-colors">Voltar</button>
-                   <button onClick={() => {
-                        toast.success('Incrivel! Dados não conciliados foram injetados na sua base.');
-                        onImportComplete();
-                        onClose();
-                   }} className="flex-1 md:flex-none px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white font-black uppercase tracking-wider rounded-xl shadow-lg shadow-purple-200 transition-all transform hover:-translate-y-0.5">
-                      Injetar Diferenças
+                  <button onClick={() => setEtapa('upload')} className="px-6 py-4 rounded-xl font-bold text-slate-500 hover:bg-slate-100 transition-colors">Voltar</button>
+                   <button
+                     disabled={loading || resumoImportacao.selectedCount === 0}
+                     onClick={() => { void handleImportarDiferencas(); }}
+                     className="flex-1 md:flex-none px-8 py-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 disabled:shadow-none text-white font-black uppercase tracking-wider rounded-xl shadow-lg shadow-purple-200 transition-all transform hover:-translate-y-0.5 disabled:translate-y-0"
+                   >
+                      {loading ? <i className="fa-solid fa-circle-notch fa-spin" /> : 'Injetar Diferenças'}
                    </button>
                 </div>
              </div>

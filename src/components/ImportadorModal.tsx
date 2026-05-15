@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db } from '../services/firebase';
-import { doc, collection, serverTimestamp, getDocs, query, where, documentId } from 'firebase/firestore';
+import { doc, collection, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { ContasRepository, ContaBancaria } from '../services/db/ContasRepository';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
@@ -8,6 +8,7 @@ import { toast } from 'react-hot-toast';
 import { TransacaoImportada } from '../utils/ofxParser';
 import { commitInChunks } from '../utils/firestoreBatch';
 import { buildImportRegistryId } from '../utils/importIdentity';
+import { findExistingImportRegistryIds } from '../utils/importRegistry';
 
 type ImportMapConfig = {
   tipo: 'despesa' | 'receita';
@@ -38,24 +39,6 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
   });
   
   const [saving, setSaving] = useState(false);
-
-  const findExistingRegistryIds = async (registryIds: string[]): Promise<Set<string>> => {
-     const existingIds = new Set<string>();
-     const chunkSize = 30;
-
-     for (let index = 0; index < registryIds.length; index += chunkSize) {
-        const chunk = registryIds.slice(index, index + chunkSize);
-        const snapshot = await getDocs(
-          query(collection(db, 'import_registry'), where(documentId(), 'in', chunk))
-        );
-
-        snapshot.forEach((docSnapshot) => {
-          existingIds.add(docSnapshot.id);
-        });
-     }
-
-     return existingIds;
-  };
 
   useEffect(() => {
      if(!currentUser) return;
@@ -146,7 +129,8 @@ export const ImportadorModal = ({ transacoes, onClose, onImportComplete }: Props
       
       setSaving(true);
       try {
-         const existingRegistryIds = await findExistingRegistryIds(
+         const existingRegistryIds = await findExistingImportRegistryIds(
+           db,
            docsToPersist.map((item) => item.registryId)
          );
          const docsToImport = docsToPersist.filter(

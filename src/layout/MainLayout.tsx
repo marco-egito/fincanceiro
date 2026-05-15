@@ -12,6 +12,7 @@ import type { FinanceTutorialKey } from '../utils/financeTutorials';
 
 interface MainLayoutUserData {
   nome?: string;
+  name?: string;
   photoURL?: string;
 }
 
@@ -582,7 +583,7 @@ const MainLayout = () => {
   };
 
   const pageInfo = getPageInfo();
-  const displayName = userData?.nome || currentUser?.displayName || 'Usuário';
+  const displayName = userData?.nome || userData?.name || currentUser?.displayName || 'Usuário';
   const avatarSrc = userData?.photoURL || currentUser?.photoURL || undefined;
   const currentPageTutorialKey = currentTutorialKey || 'dashboard';
 

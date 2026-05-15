@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { auth } from '../services/firebase';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: () => void }) => {
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
   const navItems = [
     { name: 'Início', path: '/dashboard', icon: 'fa-house-chimney' },
@@ -9,17 +12,23 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: ()
     { name: 'Receitas', path: '/receitas', icon: 'fa-arrow-down-up-across-line' },
     { name: 'Cartões', path: '/cartoes', icon: 'fa-credit-card' },
     { name: 'Investir', path: '/investimentos', icon: 'fa-chart-line' },
-    { name: 'Ajustes', path: '/admin', icon: 'fa-gear' },
+    { name: 'Ajustes', path: '/configuracoes', icon: 'fa-gear' },
   ];
-
-  const handleLogout = () => {
-    if(confirm('Tem certeza que deseja sair?')) {
-      auth.signOut();
-    }
-  };
 
   return (
     <>
+      <ConfirmDialog
+        open={showLogoutConfirm}
+        title="Sair agora?"
+        description="Sua sessao atual sera encerrada neste navegador."
+        confirmLabel="Sair"
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          void auth.signOut();
+        }}
+      />
+
       {/* Mobile Overlay */}
       {isOpen && (
         <div 
@@ -63,7 +72,7 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: ()
 
         <div className="absolute bottom-0 w-full p-4 border-t border-blue-900">
            <button 
-             onClick={handleLogout}
+             onClick={() => setShowLogoutConfirm(true)}
              className="w-full flex items-center gap-4 px-4 py-3 rounded-2xl transition-all font-bold text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300"
            >
              <i className="fa-solid fa-right-from-bracket w-5 text-center"></i>

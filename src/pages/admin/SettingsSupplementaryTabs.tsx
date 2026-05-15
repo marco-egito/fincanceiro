@@ -15,7 +15,7 @@ import { parseBancario, TransacaoImportada } from '../../utils/ofxParser';
 import { ImportadorModal } from '../../components/ImportadorModal';
 import { commitInChunks } from '../../utils/firestoreBatch';
 import { dispatchFinanceTutorialOpen } from '../../utils/financeTutorials';
-import { exportFinanceBackup } from '../../utils/exportFinanceBackup';
+import { exportFinanceBackup, exportFinanceBackupCsv } from '../../utils/exportFinanceBackup';
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', {
@@ -335,9 +335,10 @@ export const SettingsCardsTab = () => {
           }
           const repo = new CartoesRepository(currentUser.uid);
           const card = cardToDelete;
+          const cardId = card.id!;
           setCardToDelete(null);
           void repo
-            .deleteCartao(card.id)
+            .deleteCartao(cardId)
             .then(() => toast.success('Cartao removido com sucesso.'))
             .catch(() => toast.error('Nao foi possivel remover o cartao.'));
         }}
@@ -501,9 +502,10 @@ export const SettingsAccountsTab = () => {
           }
           const repo = new ContasRepository(currentUser.uid);
           const conta = contaToDelete;
+          const contaId = conta.id!;
           setContaToDelete(null);
           void repo
-            .deleteConta(conta.id)
+            .deleteConta(contaId)
             .then(() => toast.success('Conta removida com sucesso.'))
             .catch(() => toast.error('Nao foi possivel remover a conta.'));
         }}
@@ -850,7 +852,8 @@ const collectDeleteRefs = async (currentUser: User) => {
 export const SettingsSecurityTab = () => {
   const { currentUser } = useAuth();
   const [deleting, setDeleting] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportingJson, setExportingJson] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [tema, setTema] = useState<'light' | 'dark'>('light');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [tutorialFlags, setTutorialFlags] = useState<Record<TutorialField, boolean>>({
@@ -898,10 +901,10 @@ export const SettingsSecurityTab = () => {
 
   const exportDescription = useMemo(
     () =>
-      exporting
-        ? 'Gerando seu backup completo em JSON...'
-        : 'Baixe perfil, configuracoes, receitas, despesas, investimentos, contas, cartoes, caixinhas e dados familiares em um unico arquivo JSON.',
-    [exporting]
+      exportingJson || exportingCsv
+        ? 'Preparando seus arquivos de backup...'
+        : 'Baixe tudo em um arquivo JSON unico ou gere CSVs separados por colecao para importar em outras ferramentas.',
+    [exportingCsv, exportingJson]
   );
 
   return (
@@ -945,31 +948,58 @@ export const SettingsSecurityTab = () => {
             <h3 className="text-xl font-black text-slate-800">Copia de seguranca real</h3>
             <p className="mt-3 text-sm font-medium text-slate-500">{exportDescription}</p>
           </div>
-          <button
-            type="button"
-            disabled={!currentUser || exporting}
-            onClick={() => {
-              if (!currentUser) {
-                return;
-              }
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              disabled={!currentUser || exportingJson || exportingCsv}
+              onClick={() => {
+                if (!currentUser) {
+                  return;
+                }
 
-              setExporting(true);
-              void exportFinanceBackup(currentUser.uid)
-                .then((result) => {
-                  const totalItens = Object.values(result.counts).reduce((acc, value) => acc + value, 0);
-                  toast.success(`Backup gerado em ${result.fileName} com ${totalItens} registros exportados.`);
-                })
-                .catch((error: unknown) => {
-                  const message = error instanceof Error ? error.message : 'Nao foi possivel exportar seus dados.';
-                  toast.error(message);
-                })
-                .finally(() => setExporting(false));
-            }}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-4 text-sm font-black text-white shadow-lg shadow-blue-200 transition-all hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <i className={`fa-solid ${exporting ? 'fa-circle-notch fa-spin' : 'fa-cloud-arrow-down'}`} />
-            {exporting ? 'Gerando backup...' : 'Baixar backup (JSON)'}
-          </button>
+                setExportingJson(true);
+                void exportFinanceBackup(currentUser.uid)
+                  .then((result) => {
+                    const totalItens = Object.values(result.counts).reduce((acc, value) => acc + value, 0);
+                    toast.success(`Backup JSON gerado em ${result.fileName} com ${totalItens} registros exportados.`);
+                  })
+                  .catch((error: unknown) => {
+                    const message = error instanceof Error ? error.message : 'Nao foi possivel exportar seus dados em JSON.';
+                    toast.error(message);
+                  })
+                  .finally(() => setExportingJson(false));
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-4 text-sm font-black text-white shadow-lg shadow-blue-200 transition-all hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <i className={`fa-solid ${exportingJson ? 'fa-circle-notch fa-spin' : 'fa-cloud-arrow-down'}`} />
+              {exportingJson ? 'Gerando JSON...' : 'Baixar JSON'}
+            </button>
+
+            <button
+              type="button"
+              disabled={!currentUser || exportingJson || exportingCsv}
+              onClick={() => {
+                if (!currentUser) {
+                  return;
+                }
+
+                setExportingCsv(true);
+                void exportFinanceBackupCsv(currentUser.uid)
+                  .then((result) => {
+                    toast.success(`${result.fileNames.length} arquivos CSV gerados para o backup por colecao.`);
+                  })
+                  .catch((error: unknown) => {
+                    const message = error instanceof Error ? error.message : 'Nao foi possivel exportar seus dados em CSV.';
+                    toast.error(message);
+                  })
+                  .finally(() => setExportingCsv(false));
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-4 text-sm font-black text-white shadow-lg shadow-slate-900/20 transition-all hover:-translate-y-0.5 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <i className={`fa-solid ${exportingCsv ? 'fa-circle-notch fa-spin' : 'fa-file-csv'}`} />
+              {exportingCsv ? 'Gerando CSVs...' : 'Baixar CSVs'}
+            </button>
+          </div>
         </div>
       </div>
 

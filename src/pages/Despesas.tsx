@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TableSkeleton } from '../components/Skeletons';
+import { TransactionModal } from '../components/TransactionModal';
+import { PagarFaturaModal } from '../components/despesas/PagarFaturaModal';
 import { DespesasRepository, Despesa } from '../services/db/DespesasRepository';
 import { useAuth } from '../context/AuthContext';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
@@ -55,6 +57,7 @@ export const Despesas = () => {
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
   const [hasNextPage, setHasNextPage] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   // Modal States
   const [isModalDespesaOpen, setModalDespesaOpen] = useState(false);
@@ -133,7 +136,7 @@ export const Despesas = () => {
     return () => {
       cancelled = true;
     };
-  }, [currentUser, filters, pageIndex]);
+  }, [currentUser, filters, pageIndex, refreshNonce]);
 
   const despesasFiltradas = despesas.filter(d => {
     if (!searchTerm) return true;
@@ -402,31 +405,16 @@ export const Despesas = () => {
 
       )}
 
-      {isModalDespesaOpen && (
-         <div className="modal-overlay open" onClick={(e) => { if (e.target === e.currentTarget) setModalDespesaOpen(false) }}>
-            <div className="modal-content border-l-4 border-red-500">
-               <div className="flex justify-between items-center mb-6">
-                 <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2"><i className="fas fa-arrow-up-right-dots text-red-500"></i> Nova Despesa</h3>
-                 <button onClick={() => setModalDespesaOpen(false)} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times text-xl"></i></button>
-               </div>
-               <div className="text-slate-400 italic">Formulário de Despesa...</div>
-            </div>
-         </div>
-      )}
+      <TransactionModal isOpen={isModalDespesaOpen} onClose={() => setModalDespesaOpen(false)} type="despesa" />
+      <PagarFaturaModal isOpen={isModalFaturaOpen} onClose={() => setModalFaturaOpen(false)} />
 
-      {isModalFaturaOpen && (
-         <div className="modal-overlay open" onClick={(e) => { if (e.target === e.currentTarget) setModalFaturaOpen(false) }}>
-            <div className="modal-content border-l-4 border-slate-800">
-               <div className="flex justify-between items-center mb-6">
-                 <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2"><i className="fas fa-file-invoice-dollar text-slate-800"></i> Pagar Fatura</h3>
-                 <button onClick={() => setModalFaturaOpen(false)} className="text-gray-400 hover:text-gray-600"><i className="fas fa-times text-xl"></i></button>
-               </div>
-               <div className="text-slate-400 italic">Formulário de Fatura...</div>
-            </div>
-         </div>
-      )}
-
-      <ConciliacaoFatura isOpen={isModalConciliarOpen} onClose={() => setModalConciliarOpen(false)} onImportComplete={() => {}} />
+      <ConciliacaoFatura
+        isOpen={isModalConciliarOpen}
+        onClose={() => setModalConciliarOpen(false)}
+        onImportComplete={() => {
+          setRefreshNonce((current) => current + 1);
+        }}
+      />
 
     </div>
   );

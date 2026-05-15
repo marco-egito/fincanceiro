@@ -85,6 +85,13 @@ const INSIGHT_THEME_CLASSES = {
   },
 } as const;
 
+const SMART_ACTION_THEME_CLASSES = {
+  blue: 'border-blue-100 bg-blue-50 text-blue-700',
+  red: 'border-red-100 bg-red-50 text-red-700',
+  emerald: 'border-emerald-100 bg-emerald-50 text-emerald-700',
+  purple: 'border-purple-100 bg-purple-50 text-purple-700',
+} as const;
+
 const PremiumTooltip = ({ active, payload, label, formatter }: PremiumTooltipProps) => {
   if (!active || !payload?.length) {
     return null;
@@ -197,6 +204,7 @@ const Dashboard = () => {
     cartoesAnaliseData,
     fluxoData,
     insight,
+    smartActions,
     formatBRL,
   } = useDashboardMetrics(summary, categories, config);
 
@@ -302,6 +310,30 @@ const Dashboard = () => {
           </button>
         ))}
       </section>
+
+      {smartActions.length > 0 && (
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {smartActions.map((action) => (
+            <button
+              key={action.title}
+              type="button"
+              onClick={() => navigate(action.path)}
+              className={`rounded-[24px] border p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${SMART_ACTION_THEME_CLASSES[action.tone]}`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] opacity-70">Proximo passo</p>
+                  <h3 className="mt-3 text-lg font-black text-slate-800">{action.title}</h3>
+                  <p className="mt-2 text-sm font-medium text-slate-600">{action.description}</p>
+                </div>
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-current">
+                  <i className={`fa-solid ${action.icon} text-lg`} />
+                </div>
+              </div>
+            </button>
+          ))}
+        </section>
+      )}
 
       <div id="tour-assistente" className={`rounded-2xl p-4 sm:p-5 flex gap-4 items-start sm:items-center shadow-sm border ${insightTheme.container}`}>
         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${insightTheme.icon}`}>
