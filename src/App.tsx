@@ -10,6 +10,8 @@ import { Despesas } from './pages/Despesas';
 import { Receitas } from './pages/Receitas';
 import { Cartoes } from './pages/Cartoes';
 import { Investimentos } from './pages/Investimentos';
+import { Assinaturas } from './pages/Assinaturas';
+import { Relatorios } from './pages/Relatorios';
 import { ErrorBoundary, RouteErrorFallback } from './components/ErrorBoundary';
 
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
@@ -57,7 +59,9 @@ const App = () => {
             <Route path="/despesas" element={<RouteScreenBoundary title="Erro na tela de despesas"><Despesas /></RouteScreenBoundary>} />
             <Route path="/receitas" element={<RouteScreenBoundary title="Erro na tela de receitas"><Receitas /></RouteScreenBoundary>} />
             <Route path="/cartoes" element={<RouteScreenBoundary title="Erro na tela de cartões"><Cartoes /></RouteScreenBoundary>} />
+            <Route path="/assinaturas" element={<RouteScreenBoundary title="Erro na tela de assinaturas"><Assinaturas /></RouteScreenBoundary>} />
             <Route path="/investimentos" element={<RouteScreenBoundary title="Erro na tela de investimentos"><Investimentos /></RouteScreenBoundary>} />
+            <Route path="/relatorios" element={<RouteScreenBoundary title="Erro na tela de relatórios"><Relatorios /></RouteScreenBoundary>} />
           </Route>
           
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -76,6 +76,16 @@ service cloud.firestore {
       allow create: if isOwner(request.resource.data.userId);
     }
 
+    match /orcamentos/{docId} {
+      allow read, update, delete: if hasAccess(resource.data.ownerId);
+      allow create: if isOwner(request.resource.data.ownerId);
+    }
+
+    match /assinaturas/{docId} {
+      allow read, update, delete: if hasAccess(resource.data.ownerId);
+      allow create: if isOwner(request.resource.data.ownerId);
+    }
+
     match /user_configs/{docId} {
       allow read, update, delete: if hasAccess(docId) || hasAccess(resource.data.userId);
       allow create: if isOwner(docId) || isOwner(request.resource.data.userId);

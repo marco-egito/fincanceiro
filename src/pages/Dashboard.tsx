@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -20,9 +20,13 @@ import {
 import { DashboardStatsSkeleton, ChartSkeleton } from '../components/Skeletons';
 import { useAuth } from '../context/AuthContext';
 import { DashboardFilters, FilterState } from '../components/DashboardFilters';
+import { ConfigRepository } from '../services/db/ConfigRepository';
 import { ErrorBoundary, WidgetErrorFallback } from '../components/ErrorBoundary';
+import { BudgetProgress } from '../components/BudgetProgress';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
+import { gerarRelatorioPDF } from '../utils/relatorioPDF';
+import { gerarInsightsFinanceiros } from '../utils/geminiAI';
 
 const buildDashboardFilterKey = (filters: FilterState | null) => {
   if (!filters) {
@@ -191,7 +195,7 @@ const Dashboard = () => {
   const [filters, setFilters] = useState<FilterState | null>(null);
   const dashboardResetKey = buildDashboardFilterKey(filters);
 
-  const { loading, summary, config, categories } = useDashboardData(currentUser?.uid, filters);
+  const { loading, summary, config, categories, orcamentos } = useDashboardData(currentUser?.uid, filters);
   const {
     totalReceitas,
     totalDespesas,
@@ -203,10 +207,105 @@ const Dashboard = () => {
     partFamiliarData,
     cartoesAnaliseData,
     fluxoData,
+    budgetProgressData,
     insight,
     smartActions,
     formatBRL,
-  } = useDashboardMetrics(summary, categories, config);
+  } = useDashboardMetrics(summary, categories, orcamentos, config);
+
+  const handleExportPDF = () => {
+    if (!summary) return;
+    const userName = currentUser?.displayName || currentUser?.email || 'Usuário';
+    gerarRelatorioPDF({
+      mes: filters?.month || String(new Date().getMonth() + 1).padStart(2, '0'),
+      ano: filters?.year || String(new Date().getFullYear()),
+      totalReceitas,
+      totalDespesas,
+      balanco,
+      totalPendentes,
+      percentualCusto,
+      compGastosData,
+      cartoesAnaliseData,
+      partFamiliarData,
+      insight,
+      userName
+    });
+  };
+
+  const [aiInsightText, setAiInsightText] = useState<string | null>(null);
+  const [loadingAiInsight, setLoadingAiInsight] = useState(false);
+
+  useEffect(() => {
+    if (!config?.geminiApiKey || !summary) {
+      setAiInsightText(null);
+      return;
+    }
+
+    const freq = config.aiInsightsFrequency || 'daily';
+    if (freq === 'never') {
+      setAiInsightText(null);
+      return;
+    }
+
+    // Calculadora de validade do Cache
+    const today = new Date().toISOString().split('T')[0];
+    const isSameDay = config.aiInsightsLastUpdate?.startsWith(today);
+    const lastUpdateDate = config.aiInsightsLastUpdate ? new Date(config.aiInsightsLastUpdate) : new Date(0);
+    
+    // Checa se está na mesma semana (menos de 7 dias)
+    const diffTime = Math.abs(new Date().getTime() - lastUpdateDate.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const isSameWeek = diffDays <= 7;
+
+    const useCache = 
+      (freq === 'daily' && isSameDay) || 
+      (freq === 'weekly' && isSameWeek);
+
+    // Se o cache é válido e ele existe, desliga o carregamento e usa ele!
+    if (useCache && config.aiInsightsCache) {
+      setAiInsightText(config.aiInsightsCache);
+      return;
+    }
+
+    setLoadingAiInsight(true);
+    
+    const timeoutId = setTimeout(() => {
+      gerarInsightsFinanceiros({
+        totalReceitas,
+        totalDespesas,
+        balanco,
+        percentualCusto,
+        compGastosData: compGastosData.map(c => ({ name: c.name, value: c.value }))
+      }, config.geminiApiKey!)
+        .then((text) => {
+          setAiInsightText(text);
+          // Salva no banco de dados para evitar chamar de novo
+          if (currentUser && freq !== 'always') {
+            const configRepo = new ConfigRepository(currentUser.uid);
+            configRepo.updateConfig({
+              aiInsightsCache: text,
+              aiInsightsLastUpdate: new Date().toISOString()
+            }).catch(e => console.error('Erro ao salvar cache:', e));
+          }
+        })
+        .catch((err) => {
+          if (!String(err).includes('429')) {
+            console.error('Erro ao gerar insights:', err);
+          }
+          // Fallback: se der erro (como o de cota 429) mas tivermos um cache antigo salvo, nós exibimos ele pra tela não ficar em branco!
+          if (config.aiInsightsCache) {
+            setAiInsightText(config.aiInsightsCache);
+          } else {
+            setAiInsightText(null);
+          }
+        })
+        .finally(() => {
+          setLoadingAiInsight(false);
+        });
+    }, 1500);
+
+    return () => clearTimeout(timeoutId);
+  }, [config?.geminiApiKey, config?.aiInsightsFrequency, config?.aiInsightsCache, config?.aiInsightsLastUpdate, summary, totalReceitas, totalDespesas, balanco, percentualCusto, currentUser]);
 
   const insightTheme = INSIGHT_THEME_CLASSES[insight.tone];
   const quickActions = [
@@ -287,6 +386,20 @@ const Dashboard = () => {
     <div className="max-w-[1400px] mx-auto space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-20">
       {filtersPortal}
 
+      <div className="flex justify-between items-center bg-white/80 p-5 rounded-[24px] border border-slate-100/60 shadow-sm backdrop-blur-md">
+        <div>
+          <h2 className="text-xl font-black text-slate-800 tracking-tight">Painel Financeiro</h2>
+          <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">Acompanhamento e estatísticas do mês</p>
+        </div>
+        <button
+          id="tour-dashboard-export"
+          onClick={handleExportPDF}
+          className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-2.5 px-5 rounded-2xl shadow-lg shadow-blue-500/10 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 text-xs"
+        >
+          <i className="fa-solid fa-file-pdf text-sm"></i> Exportar PDF
+        </button>
+      </div>
+
       <section id="tour-dashboard-actions" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         {quickActions.map((item) => (
           <button
@@ -312,7 +425,7 @@ const Dashboard = () => {
       </section>
 
       {smartActions.length > 0 && (
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section id="tour-smart-actions" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {smartActions.map((action) => (
             <button
               key={action.title}
@@ -335,13 +448,30 @@ const Dashboard = () => {
         </section>
       )}
 
+      {budgetProgressData.length > 0 && (
+        <section className="grid grid-cols-1">
+          <BudgetProgress budgets={budgetProgressData} formatBRL={formatBRL} />
+        </section>
+      )}
+
       <div id="tour-assistente" className={`rounded-2xl p-4 sm:p-5 flex gap-4 items-start sm:items-center shadow-sm border ${insightTheme.container}`}>
         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${insightTheme.icon}`}>
-          <i className={`fa-solid ${insight.icon} text-lg`} />
+          <i className={`fa-solid ${config?.geminiApiKey ? 'fa-wand-magic-sparkles' : insight.icon} text-lg`} />
         </div>
         <div className="flex-1">
-          <h4 className={`text-sm font-black mb-0.5 ${insightTheme.title}`}>{insight.title}</h4>
-          <p className={`text-sm font-medium leading-snug ${insightTheme.text}`}>{insight.text}</p>
+          <h4 className={`text-sm font-black mb-0.5 ${insightTheme.title}`}>
+            {insight.title} {config?.geminiApiKey ? '✨' : ''}
+          </h4>
+          <p className={`text-sm font-medium leading-snug ${insightTheme.text}`}>
+            {loadingAiInsight ? (
+              <span className="flex items-center gap-2 animate-pulse">
+                <i className="fa-solid fa-circle-notch fa-spin text-xs" />
+                Gerando insights personalizados com IA...
+              </span>
+            ) : (
+              aiInsightText || insight.text
+            )}
+          </p>
         </div>
       </div>
 

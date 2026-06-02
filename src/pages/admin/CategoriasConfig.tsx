@@ -3,6 +3,8 @@ import toast from 'react-hot-toast';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { AdminRepository, CategoriaConfig } from '../../services/db/AdminRepository';
 
+import { OrcamentoModal } from './OrcamentoModal';
+
 export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
   const [categorias, setCategorias] = useState<CategoriaConfig[]>([]);
   const [loading, setLoading] = useState(true);
@@ -13,6 +15,7 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
   const [corHex, setCorHex] = useState('#3b82f6');
   const [icone, setIcone] = useState('fa-tags');
   const [categoryToDelete, setCategoryToDelete] = useState<CategoriaConfig | null>(null);
+  const [categoryToBudget, setCategoryToBudget] = useState<CategoriaConfig | null>(null);
 
   useEffect(() => {
     const unsubscribe = AdminRepository.listenCategorias((data) => {
@@ -76,7 +79,7 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
         </div>
       )}
 
-      <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mb-8">
+      <div id="tour-config-categorias-nova" className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mb-8">
         <h2 className="text-lg font-bold text-slate-700 mb-4">Nova Categoria</h2>
         <form onSubmit={handleSalvar} className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-[200px]">
@@ -108,7 +111,7 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
         </form>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+      <div id="tour-config-categorias-tabela" className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
         <table className="w-full text-left">
           <thead className="bg-slate-50 border-b border-slate-100">
             <tr>
@@ -142,9 +145,18 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
                     </button>
                  </td>
                  <td className="p-4 text-right">
-                    <button onClick={() => handleDelete(cat.id)} className="text-red-400 hover:text-red-600 p-2">
-                       <i className="fa-solid fa-trash-can"></i>
-                    </button>
+                    <div className="flex justify-end gap-2">
+                       <button 
+                         id={cat.id === categorias[0]?.id ? "tour-config-categorias-orcamentos-btn" : undefined}
+                         onClick={() => setCategoryToBudget(cat)} 
+                         className="text-indigo-500 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                       >
+                          Orçamentos
+                       </button>
+                       <button onClick={() => handleDelete(cat.id)} className="text-red-400 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors">
+                          <i className="fa-solid fa-trash-can"></i>
+                       </button>
+                    </div>
                  </td>
               </tr>
             ))}
@@ -156,6 +168,14 @@ export const CategoriasConfig = ({ hideHeader }: { hideHeader?: boolean }) => {
           </tbody>
         </table>
       </div>
+
+      <OrcamentoModal
+        isOpen={Boolean(categoryToBudget)}
+        onClose={() => setCategoryToBudget(null)}
+        categoriaId={categoryToBudget?.id || ''}
+        categoriaNome={categoryToBudget?.nome || ''}
+        corHex={categoryToBudget?.corHex || '#3b82f6'}
+      />
     </div>
   );
 };

@@ -161,38 +161,6 @@ export const Cartoes = () => {
 
       <PagarFaturaModal isOpen={invoiceModalOpen} onClose={() => setInvoiceModalOpen(false)} />
 
-      <section id="tour-cartoes-guide" className="rounded-[28px] border border-slate-100 bg-white p-6 shadow-sm lg:p-7">
-        <div className="flex flex-col items-start justify-between gap-6 xl:flex-row xl:items-center">
-          <div className="max-w-2xl">
-            <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-slate-700">
-              Guia rapido dos cartoes
-            </span>
-            <h2 className="mt-3 text-2xl font-black text-slate-800 lg:text-3xl">
-              Transforme credito em uma mesa operacional mais clara.
-            </h2>
-            <p className="mt-3 text-sm text-slate-500 lg:text-base">
-              Cadastre cartoes, acompanhe uso do mes e avance para as faturas com menos friccao.
-            </p>
-          </div>
-
-          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 xl:max-w-3xl">
-            {[
-              { step: '1', title: 'Cadastre', text: 'Crie o cartao com limite, fechamento e vencimento.' },
-              { step: '2', title: 'Monitore', text: 'Veja pressao do credito e uso pendente do mes.' },
-              { step: '3', title: 'Execute', text: 'Abra despesas ou pague a fatura no contexto certo.' },
-            ].map((item) => (
-              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-900 text-sm font-black text-white">
-                  {item.step}
-                </div>
-                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">{item.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <div id="tour-cartoes-grid" className="grid gap-6 md:grid-cols-2 xl:grid-cols-2">
           {loading ? (
@@ -293,7 +261,7 @@ export const Cartoes = () => {
         </div>
 
         <div className="space-y-6">
-          <section className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
+          <section id="tour-cartoes-mesa" className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="text-xl font-black text-slate-800">Mesa de operacoes de credito</h3>
@@ -335,6 +303,7 @@ export const Cartoes = () => {
 
             <div className="mt-6 grid gap-3">
               <button
+                id="tour-cartoes-novo-lateral"
                 type="button"
                 onClick={() => {
                   setSelectedCard(null);
@@ -346,6 +315,7 @@ export const Cartoes = () => {
                 Novo cartao
               </button>
               <button
+                id="tour-cartoes-pagar"
                 type="button"
                 onClick={() => setInvoiceModalOpen(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-50 px-5 py-3.5 font-black text-blue-600 transition-colors hover:bg-blue-100"
@@ -354,6 +324,7 @@ export const Cartoes = () => {
                 Pagar fatura
               </button>
               <button
+                id="tour-cartoes-despesas"
                 type="button"
                 onClick={() => navigate('/despesas')}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-red-50 px-5 py-3.5 font-black text-red-600 transition-colors hover:bg-red-100"

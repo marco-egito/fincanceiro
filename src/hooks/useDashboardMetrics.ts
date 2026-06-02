@@ -10,6 +10,7 @@ import {
   type FamilyChartDatum,
   type InsightMessage,
   type SmartAction,
+  type BudgetProgressDatum,
 } from '../features/dashboard/dashboardMetricsRules';
 
 interface UseDashboardMetricsResult {
@@ -23,6 +24,7 @@ interface UseDashboardMetricsResult {
   partFamiliarData: FamilyChartDatum[];
   cartoesAnaliseData: CardUsageChartDatum[];
   fluxoData: DashboardFlowPoint[];
+  budgetProgressData: BudgetProgressDatum[];
   insight: InsightMessage;
   smartActions: SmartAction[];
   formatBRL: (value: number) => string;
@@ -31,7 +33,8 @@ interface UseDashboardMetricsResult {
 export function useDashboardMetrics(
   summary: DashboardSummary | null,
   categories: Record<string, CategoriaConfig>,
+  orcamentos: import('../services/db/OrcamentosRepository').Orcamento[],
   _config: UserConfig | null
 ): UseDashboardMetricsResult {
-  return useMemo(() => computeDashboardMetrics(summary, categories, _config), [categories, summary, _config]);
+  return useMemo(() => computeDashboardMetrics(summary, categories, orcamentos, _config), [categories, summary, orcamentos, _config]);
 }

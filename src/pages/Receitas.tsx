@@ -164,38 +164,6 @@ export const Receitas = () => {
         document.getElementById('header-filters-portal')!
       )}
 
-      <section id="tour-receitas-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700">
-              Guia rápido das receitas
-            </span>
-            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
-              Registre entradas e encontre ganhos antigos sem esforço.
-            </h2>
-            <p className="text-sm lg:text-base text-slate-500 mt-3">
-              A lógica desta tela é simples: buscar, lançar e revisar. Ela foi organizada para deixar o cadastro principal evidente e o histórico do período fácil de consultar.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
-            {[
-              { step: '1', title: 'Busque', text: 'Encontre salário, freelance, aluguel ou qualquer ganho anterior.' },
-              { step: '2', title: 'Cadastre', text: 'Use o botão principal para registrar uma nova entrada rapidamente.' },
-              { step: '3', title: 'Revise', text: 'A tabela mostra o período filtrado de forma mais clara em qualquer tela.' },
-            ].map((item) => (
-              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
-                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
-                  {item.step}
-                </div>
-                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div id="tour-receitas-barra" className="flex-1 relative w-full md:w-auto">
@@ -222,10 +190,10 @@ export const Receitas = () => {
       {loading ? (
         <TableSkeleton rows={6} />
       ) : (
-        <div id="tour-receitas-tabela" className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
           <div className="overflow-x-auto table-responsive">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead id="tour-receitas-tabela">
                 <tr className="bg-slate-50 border-b border-slate-100">
                   <th className="p-4 text-xs font-black text-slate-500 uppercase tracking-wider">Descrição</th>
                   <th className="p-4 text-xs font-black text-slate-500 uppercase tracking-wider hidden md:table-cell">Categoria</th>

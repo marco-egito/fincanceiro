@@ -18,7 +18,8 @@ const transactionSchema = z.object({
   data: z.string().min(1, 'Data é obrigatória'),
   categoria: z.string().min(1, 'Selecione uma categoria'),
   conta: z.string().min(1, 'Selecione uma conta'),
-  situacao: z.boolean()
+  situacao: z.boolean(),
+  recorrente: z.boolean().optional()
 });
 
 type TransactionData = z.infer<typeof transactionSchema>;
@@ -27,9 +28,15 @@ export interface TransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
   type: 'despesa' | 'receita';
+  preFilledData?: {
+    descricao: string;
+    valor: string;
+    data: string;
+    categoriaId?: string;
+  };
 }
 
-export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProps) => {
+export const TransactionModal = ({ isOpen, onClose, type, preFilledData }: TransactionModalProps) => {
   const { currentUser } = useAuth();
   const workspaceId = currentUser?.uid; 
   const dialogRef = useDialogAccessibility(isOpen, onClose);
@@ -44,11 +51,13 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
     defaultValues: {
       data: todayIsoDate(),
       conta: '',
-      situacao: false
+      situacao: false,
+      recorrente: false
     }
   });
 
   const isPagoRecebido = watch('situacao');
+  const isRecorrente = watch('recorrente');
 
   useEffect(() => {
     if (isOpen && workspaceId) {
@@ -62,6 +71,13 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
       const repoContas = new ContasRepository(workspaceId);
       const unsubContas = repoContas.listenContas((data) => setContas(data));
       
+      if (preFilledData) {
+        if (preFilledData.descricao) setValue('descricao', preFilledData.descricao);
+        if (preFilledData.valor) setValue('valor', preFilledData.valor);
+        if (preFilledData.data) setValue('data', preFilledData.data);
+        if (preFilledData.categoriaId) setValue('categoria', preFilledData.categoriaId);
+      }
+      
       return () => {
          unsub();
          unsubCartoes();
@@ -70,7 +86,7 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
     } else {
       reset(); // Clean form on close
     }
-  }, [isOpen, type, reset, workspaceId]);
+  }, [isOpen, type, reset, workspaceId, preFilledData, setValue]);
 
   if (!isOpen) return null;
 
@@ -99,7 +115,8 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
           contaId: contaObj ? data.conta : undefined,
           nomeConta: contaObj ? (contaObj.nome) : undefined,
           formaPagamento: c ? 'cartao_credito' : 'conta_corrente',
-          pago: data.situacao
+          pago: data.situacao,
+          recorrente: data.recorrente
         });
       } else {
         const repo = new ReceitasRepository(workspaceId);
@@ -112,7 +129,8 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
           categoriaId: data.categoria,
           contaId: data.conta,
           nomeConta: contaObj ? (contaObj.nome) : undefined,
-          recebido: data.situacao
+          recebido: data.situacao,
+          recorrente: data.recorrente
         });
       }
       
@@ -230,6 +248,20 @@ export const TransactionModal = ({ isOpen, onClose, type }: TransactionModalProp
                 className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${isPagoRecebido ? (isDespesa ? 'bg-red-500' : 'bg-emerald-500') : 'bg-slate-300'}`}
               >
                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${isPagoRecebido ? 'translate-x-8' : 'translate-x-1'}`} />
+              </button>
+           </div>
+
+           <div className="flex items-center justify-between bg-slate-50 border border-slate-100 p-4 rounded-2xl mt-4">
+              <div>
+                 <p className="font-bold text-slate-700">Repetir todo mês?</p>
+                 <p className="text-xs text-slate-500">Transação recorrente mensal</p>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => setValue('recorrente', !isRecorrente)}
+                className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors ${isRecorrente ? (isDespesa ? 'bg-red-500' : 'bg-emerald-500') : 'bg-slate-300'}`}
+              >
+                 <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${isRecorrente ? 'translate-x-8' : 'translate-x-1'}`} />
               </button>
            </div>
 

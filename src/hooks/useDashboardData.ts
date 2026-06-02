@@ -3,12 +3,14 @@ import { DashboardSummary, DashboardRepository } from '../services/db/DashboardR
 import { ConfigRepository, UserConfig } from '../services/db/ConfigRepository';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
 import { FilterState } from '../components/DashboardFilters';
+import { Orcamento, OrcamentosRepository } from '../services/db/OrcamentosRepository';
 
 interface UseDashboardDataResult {
   loading: boolean;
   summary: DashboardSummary | null;
   config: UserConfig | null;
   categories: Record<string, CategoriaConfig>;
+  orcamentos: Orcamento[];
 }
 
 export function useDashboardData(
@@ -18,16 +20,20 @@ export function useDashboardData(
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [config, setConfig] = useState<UserConfig | null>(null);
   const [categories, setCategories] = useState<Record<string, CategoriaConfig>>({});
+  const [orcamentos, setOrcamentos] = useState<Orcamento[]>([]);
   const [isSummaryLoading, setSummaryLoading] = useState(true);
   const [isConfigLoading, setConfigLoading] = useState(true);
   const [isCategoriesLoading, setCategoriesLoading] = useState(true);
+  const [isOrcamentosLoading, setOrcamentosLoading] = useState(true);
 
   useEffect(() => {
     if (!currentUserId) {
       setConfig(null);
       setCategories({});
+      setOrcamentos([]);
       setConfigLoading(false);
       setCategoriesLoading(false);
+      setOrcamentosLoading(false);
       return;
     }
 
@@ -61,10 +67,19 @@ export function useDashboardData(
     }
 
     const dashboardRepo = new DashboardRepository();
+    const orcRepo = new OrcamentosRepository(currentUserId);
     const userIds = filters.users.length ? filters.users : [currentUserId];
     let cancelled = false;
 
     setSummaryLoading(true);
+    setOrcamentosLoading(true);
+
+    const unsubOrcamentos = orcRepo.listenOrcamentos(userIds, (dados) => {
+      if (!cancelled) {
+        setOrcamentos(dados);
+        setOrcamentosLoading(false);
+      }
+    });
 
     dashboardRepo
       .getSummary({
@@ -91,13 +106,15 @@ export function useDashboardData(
 
     return () => {
       cancelled = true;
+      unsubOrcamentos();
     };
   }, [currentUserId, filters]);
 
   return {
-    loading: !filters || isSummaryLoading || isConfigLoading || isCategoriesLoading,
+    loading: !filters || isSummaryLoading || isConfigLoading || isCategoriesLoading || isOrcamentosLoading,
     summary,
     config,
     categories,
+    orcamentos,
   };
 }

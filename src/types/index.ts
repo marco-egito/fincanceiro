@@ -45,6 +45,9 @@ export interface Receita {
   categoria: string;
   status?: 'pendente' | 'recebido' | string; // Adicionado para corrigir erro de build
   createdAt?: FirestoreTimestamp;
+  recorrente?: boolean;
+  ultimaGeracao?: string;
+  recorrenciaParentId?: string;
 }
 
 export interface Despesa {
@@ -64,6 +67,9 @@ export interface Despesa {
   totalParcelas: number;
   compraId?: string | null;
   createdAt?: FirestoreTimestamp;
+  recorrente?: boolean;
+  ultimaGeracao?: string;
+  recorrenciaParentId?: string;
 }
 
 export interface Investimento {

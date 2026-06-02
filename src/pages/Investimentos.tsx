@@ -213,47 +213,12 @@ export const Investimentos = () => {
 
   return (
     <div className="animate-fade-in space-y-6">
-      
-      {/* FILTROS TOP VIA PORTAL */}
       {document.getElementById('header-filters-portal') && createPortal(
          <div className="bg-white/15 border border-white/10 p-2 sm:p-2.5 rounded-[20px] shadow-sm w-full md:w-auto">
            <DashboardFilters onFilterChange={setFilters} />
          </div>,
          document.getElementById('header-filters-portal')!
       )}
-
-      <section id="tour-investimentos-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-blue-50 text-blue-700">
-              Guia rápido dos investimentos
-            </span>
-            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
-              Separe operação, carteira e evolução patrimonial com mais clareza.
-            </h2>
-            <p className="text-sm lg:text-base text-slate-500 mt-3">
-              A tela de investimentos foi organizada para distinguir melhor aportes, eventos, vendas e visão consolidada da carteira, sem misturar decisões diferentes na mesma área.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
-            {[
-              { step: '1', title: 'Navegue por abas', text: 'Cada frente da carteira fica em uma área específica.' },
-              { step: '2', title: 'Registre a operação', text: 'Aporte, rendimento ou venda entram no contexto correto.' },
-              { step: '3', title: 'Leia o patrimônio', text: 'A evolução aparece depois da parte operacional.' },
-            ].map((item) => (
-              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
-                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
-                  {item.step}
-                </div>
-                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <nav id="tour-investimentos-tabs" className="flex flex-wrap gap-2 p-1 bg-slate-100/50 rounded-xl w-fit mb-6" aria-label="Abas de investimentos" role="tablist">
         <button id="tab-aportes-trigger" role="tab" aria-selected={activeTab === 'aportes'} aria-controls="tab-aportes" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'aportes' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('aportes')}>Aportes</button>
         <button id="tab-carteira-trigger" role="tab" aria-selected={activeTab === 'carteira'} aria-controls="tab-carteira" className={`btn-tab px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'carteira' ? 'active bg-white text-blue-700 shadow-sm font-bold border-b-2 border-blue-600' : 'text-slate-500 hover:text-slate-700 hover:bg-white/50'}`} onClick={() => setActiveTab('carteira')}>Carteira</button>

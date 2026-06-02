@@ -29,6 +29,9 @@ export interface Receita {
   conta?: string;
   nomeConta?: string;
   recebido: boolean;
+  recorrente?: boolean;
+  ultimaGeracao?: string;
+  recorrenciaParentId?: string;
 }
 
 export class ReceitasRepository {

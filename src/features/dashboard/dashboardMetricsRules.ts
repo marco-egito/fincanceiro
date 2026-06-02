@@ -35,6 +35,18 @@ export interface CardUsageChartDatum extends DashboardCardUsage {
   color: string;
 }
 
+export interface BudgetProgressDatum {
+  id: string;
+  categoriaId: string;
+  categoriaNome: string;
+  corHex: string;
+  icone: string;
+  escopo: 'familiar' | 'individual' | 'usuarios_especificos';
+  limite: number;
+  gasto: number;
+  percentual: number;
+}
+
 export type InsightTone = 'blue' | 'red' | 'emerald' | 'purple';
 
 export interface InsightMessage {
@@ -63,6 +75,7 @@ export interface DashboardMetricsResult {
   partFamiliarData: FamilyChartDatum[];
   cartoesAnaliseData: CardUsageChartDatum[];
   fluxoData: DashboardFlowPoint[];
+  budgetProgressData: BudgetProgressDatum[];
   insight: InsightMessage;
   smartActions: SmartAction[];
   formatBRL: (value: number) => string;
@@ -85,6 +98,7 @@ export function formatDashboardCurrency(value: number) {
 export function computeDashboardMetrics(
   summary: DashboardSummary | null,
   categories: Record<string, CategoriaConfig>,
+  orcamentos: import('../../services/db/OrcamentosRepository').Orcamento[],
   _config: UserConfig | null
 ): DashboardMetricsResult {
   const totalReceitas = summary?.totalReceitas ?? 0;
@@ -156,6 +170,24 @@ export function computeDashboardMetrics(
   const fluxoData = summary?.flowData || [];
   const maiorGasto = compGastosData.find((item) => item.key !== 'none');
   const cartaoMaisPressionado = [...cartoesAnaliseData].sort((left, right) => right.porcentagem - left.porcentagem)[0];
+
+  const budgetProgressData: BudgetProgressDatum[] = orcamentos.map((orc) => {
+    const categoryTotal = summary?.categoryBreakdown.find((b) => b.key === orc.categoriaId)?.total || 0;
+    const catConfig = categories[orc.categoriaId];
+    const percent = orc.valor > 0 ? (categoryTotal / orc.valor) * 100 : 0;
+    
+    return {
+      id: orc.id!,
+      categoriaId: orc.categoriaId,
+      categoriaNome: catConfig?.nome || 'Desconhecida',
+      corHex: catConfig?.corHex || '#3b82f6',
+      icone: catConfig?.icone || 'fa-tag',
+      escopo: orc.escopo,
+      limite: orc.valor,
+      gasto: categoryTotal,
+      percentual: percent, // Uncapped, so the UI can show "120% used"
+    };
+  }).sort((a, b) => b.percentual - a.percentual);
 
   let insight: InsightMessage = {
     tone: 'blue',
@@ -257,6 +289,7 @@ export function computeDashboardMetrics(
     partFamiliarData,
     cartoesAnaliseData,
     fluxoData,
+    budgetProgressData,
     insight,
     smartActions: smartActions.slice(0, 3),
     formatBRL: formatDashboardCurrency,

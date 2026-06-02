@@ -12,6 +12,8 @@ import { DashboardFilters, FilterState } from '../components/DashboardFilters';
 import { ConciliacaoFatura } from '../components/ConciliacaoFatura';
 import { formatIsoDateForDisplay } from '../utils/date';
 import { DEFAULT_PAGE_SIZE, PaginationCursor } from '../services/db/pagination';
+import { ConfigRepository } from '../services/db/ConfigRepository';
+import { analisarRecibo } from '../utils/geminiAI';
 
 const buildDespesasDateRange = (filters: FilterState) => {
   let start = 'all';
@@ -58,6 +60,8 @@ export const Despesas = () => {
   const [pageCursors, setPageCursors] = useState<PaginationCursor[]>([null]);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const [config, setConfig] = useState<any>(null);
+  const [preFilledData, setPreFilledData] = useState<any>(null);
 
   // Modal States
   const [isModalDespesaOpen, setModalDespesaOpen] = useState(false);
@@ -74,6 +78,70 @@ export const Despesas = () => {
 
     return () => unsubCat();
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const configRepo = new ConfigRepository(currentUser.uid);
+    return configRepo.listenConfig((data) => {
+      setConfig(data);
+    });
+  }, [currentUser]);
+
+  const handleOcrFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!config?.geminiApiKey) {
+      toast.error('Chave de API do Gemini não configurada! Adicione a chave nas Configurações (Ajustes).');
+      return;
+    }
+
+    const toastId = toast.loading('Analisando recibo com Inteligência Artificial...');
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const dataUrl = e.target?.result as string;
+        if (!dataUrl) {
+          toast.error('Erro ao ler a imagem.', { id: toastId });
+          return;
+        }
+
+        const base64Data = dataUrl.split(',')[1];
+        const mimeType = file.type;
+
+        const ocrResult = await analisarRecibo(base64Data, mimeType, config.geminiApiKey!);
+
+        let matchedCatId = '';
+        if (ocrResult.categoriaSugerida) {
+          const matchedCat = Object.values(categorias).find(c =>
+            c.nome.toLowerCase().includes(ocrResult.categoriaSugerida.toLowerCase()) ||
+            ocrResult.categoriaSugerida.toLowerCase().includes(c.nome.toLowerCase())
+          );
+          if (matchedCat) {
+            matchedCatId = matchedCat.id;
+          }
+        }
+
+        setPreFilledData({
+          descricao: ocrResult.descricao,
+          valor: String(ocrResult.valor),
+          data: ocrResult.data,
+          categoriaId: matchedCatId
+        });
+
+        setModalDespesaOpen(true);
+        toast.success('Recibo processado! Complete a despesa.', { id: toastId });
+      };
+
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.error('Erro ao processar recibo:', err);
+      toast.error('Erro ao processar recibo. Tente novamente com uma foto melhor.', { id: toastId });
+    }
+
+    event.target.value = '';
+  };
 
   useLayoutEffect(() => {
     setPageIndex(0);
@@ -171,41 +239,9 @@ export const Despesas = () => {
         document.getElementById('header-filters-portal')!
       )}
 
-      <section id="tour-despesas-guide" className="bg-white p-6 rounded-[28px] shadow-sm border border-slate-100 lg:p-7">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <span className="inline-flex px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-50 text-red-700">
-              Guia rápido das despesas
-            </span>
-            <h2 className="text-2xl lg:text-3xl font-black text-slate-800 mt-3">
-              Concentre gastos, faturas e conciliação na mesma operação.
-            </h2>
-            <p className="text-sm lg:text-base text-slate-500 mt-3">
-              Esta tela organiza sua rotina de saída em quatro movimentos: buscar, lançar despesa, pagar fatura e importar PDF para conciliar melhor o mês.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 xl:max-w-3xl w-full">
-            {[
-              { step: '1', title: 'Filtre', text: 'Encontre um gasto anterior ou revise o período selecionado.' },
-              { step: '2', title: 'Execute', text: 'Escolha entre lançar despesa, pagar fatura ou importar PDF.' },
-              { step: '3', title: 'Acompanhe', text: 'A leitura do histórico ficou melhor no desktop e no celular.' },
-            ].map((item) => (
-              <article key={item.step} className="rounded-[22px] border border-slate-100 bg-slate-50 p-4">
-                <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white flex items-center justify-center text-sm font-black mb-3">
-                  {item.step}
-                </div>
-                <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
-                <p className="text-xs text-slate-500 mt-2 leading-relaxed">{item.text}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* BARRA DE AÇÕES + FILTROS DE TABELA */}
       <div id="tour-despesas-actions" className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex-1 relative w-full md:w-auto">
+        <div id="tour-despesas-busca" className="flex-1 relative w-full md:w-auto">
            <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
            <input 
               type="text" 
@@ -216,13 +252,17 @@ export const Despesas = () => {
            />
         </div>
         <div className="flex gap-2 w-full md:w-auto shrink-0 flex-wrap justify-end">
-           <button onClick={() => setModalConciliarOpen(true)} className="flex-1 md:flex-none justify-center bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+           <label id="tour-despesa-ia" className="flex-1 md:flex-none justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 whitespace-nowrap text-sm cursor-pointer">
+             <i className="fa-solid fa-brain"></i> Ler Recibo (IA)
+             <input type="file" accept="image/*" className="hidden" onChange={handleOcrFileChange} />
+           </label>
+           <button id="tour-despesa-pdf" onClick={() => setModalConciliarOpen(true)} className="flex-1 md:flex-none justify-center bg-purple-100 hover:bg-purple-200 text-purple-700 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 whitespace-nowrap text-sm">
              <i className="fa-solid fa-file-pdf"></i> Fatura PDF
            </button>
-           <button onClick={() => setModalFaturaOpen(true)} className="flex-1 md:flex-none justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+           <button id="tour-despesa-pagar-fatura" onClick={() => setModalFaturaOpen(true)} className="flex-1 md:flex-none justify-center bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg transition-all flex items-center gap-2 whitespace-nowrap text-sm">
              <i className="fa-solid fa-file-invoice-dollar"></i> Pagar Fatura
            </button>
-           <button onClick={() => setModalDespesaOpen(true)} className="flex-1 md:flex-none justify-center bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-red-100 transition-all flex items-center gap-2 whitespace-nowrap text-sm">
+           <button id="tour-despesa-nova" onClick={() => setModalDespesaOpen(true)} className="flex-1 md:flex-none justify-center bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-lg shadow-red-100 transition-all flex items-center gap-2 whitespace-nowrap text-sm">
              <i className="fa-solid fa-plus"></i> Despesa
            </button>
         </div>
@@ -232,10 +272,10 @@ export const Despesas = () => {
       {loading ? (
         <TableSkeleton rows={6} />
       ) : (
-        <div id="tour-despesas-table" className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead id="tour-despesas-table">
                 <tr className="bg-slate-50 border-b border-slate-100">
                   <th className="p-4 text-xs font-black text-slate-500 uppercase tracking-wider">Descrição</th>
                   <th className="p-4 text-xs font-black text-slate-500 uppercase tracking-wider hidden md:table-cell">Categoria</th>
@@ -405,7 +445,15 @@ export const Despesas = () => {
 
       )}
 
-      <TransactionModal isOpen={isModalDespesaOpen} onClose={() => setModalDespesaOpen(false)} type="despesa" />
+      <TransactionModal 
+        isOpen={isModalDespesaOpen} 
+        onClose={() => {
+          setModalDespesaOpen(false);
+          setPreFilledData(null);
+        }} 
+        type="despesa" 
+        preFilledData={preFilledData}
+      />
       <PagarFaturaModal isOpen={isModalFaturaOpen} onClose={() => setModalFaturaOpen(false)} />
 
       <ConciliacaoFatura

@@ -13,6 +13,10 @@ export interface UserConfig {
   showInvestimentosTutorial?: boolean;
   showCartoesTutorial?: boolean;
   showSettingsTutorial?: boolean;
+  geminiApiKey?: string;
+  aiInsightsCache?: string;
+  aiInsightsLastUpdate?: string; // ISO date format
+  aiInsightsFrequency?: 'always' | 'daily' | 'weekly' | 'never';
 }
 
 const DEFAULT_CONFIG: UserConfig = {
@@ -27,6 +31,7 @@ const DEFAULT_CONFIG: UserConfig = {
   showInvestimentosTutorial: true,
   showCartoesTutorial: true,
   showSettingsTutorial: true,
+  aiInsightsFrequency: 'daily',
 };
 
 export class ConfigRepository {

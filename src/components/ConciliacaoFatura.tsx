@@ -9,6 +9,8 @@ import PdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?worker';
 import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import { db } from '../services/firebase';
 import { AdminRepository, CategoriaConfig } from '../services/db/AdminRepository';
+import { ConfigRepository, UserConfig } from '../services/db/ConfigRepository';
+import { analisarFaturaCompleta } from '../utils/geminiAI';
 import { commitInChunks } from '../utils/firestoreBatch';
 import { findExistingImportRegistryIds } from '../utils/importRegistry';
 import {
@@ -55,6 +57,9 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [selectedCartao, setSelectedCartao] = useState<string>('');
   const [senhaPdf, setSenhaPdf] = useState<string>('');
+  const [config, setConfig] = useState<UserConfig | null>(null);
+  const [usarIA, setUsarIA] = useState(false);
+  const initializedIARef = useRef(false);
 
   React.useEffect(() => {
     if (!currentUser) return;
@@ -63,9 +68,18 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
     const unsubCategorias = AdminRepository.listenCategorias((data) => {
       setCategorias(data.filter((categoria) => categoria.ativo && categoria.tipo === 'despesa'));
     });
+    const confRepo = new ConfigRepository(currentUser.uid);
+    const unsubConf = confRepo.listenConfig((data) => {
+      setConfig(data);
+      if (data.geminiApiKey && !initializedIARef.current) {
+         setUsarIA(true);
+         initializedIARef.current = true;
+      }
+    });
     return () => {
       unsub();
       unsubCategorias();
+      unsubConf();
     };
   }, [currentUser]);
 
@@ -122,6 +136,76 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
         toast.error('Erro ao ler PDF. O arquivo pode estar corrompido ou ser inválido.');
       }
       setLoading(false);
+    }
+  };
+
+  const handleFileWithAI = async (file: File) => {
+    if (!config?.geminiApiKey) {
+      toast.error('Chave da Inteligência Artificial não configurada.');
+      return;
+    }
+    setLoading(true);
+    toast.loading('IA lendo fatura... isso pode levar uns segundos dependendo do tamanho.', { id: 'ai-toast' });
+    try {
+      const buffer = await file.arrayBuffer();
+      // Converter para base64
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const base64Data = window.btoa(binary);
+      
+      const resultados = await analisarFaturaCompleta(base64Data, file.type, config.geminiApiKey);
+      
+      if (resultados.length === 0) {
+        toast.error('A IA não conseguiu encontrar compras válidas na imagem/fatura.', { id: 'ai-toast' });
+        setLoading(false);
+        return;
+      }
+      
+      const linhas: LinhaFaturaConciliacao[] = resultados.map((r, i) => {
+        const catSugeridaLower = r.categoriaSugerida.toLowerCase();
+        const categoriaAchada = categorias.find(c => 
+           c.nome.toLowerCase() === catSugeridaLower || 
+           catSugeridaLower.includes(c.nome.toLowerCase())
+        );
+        
+        const dataArr = r.data.split('-');
+        const dataFormatada = dataArr.length === 3 ? `${dataArr[2]}/${dataArr[1]}` : r.data;
+        
+        return {
+          id: `ai-${Date.now()}-${i}`,
+          dataStr: dataFormatada,
+          descricao: r.descricao,
+          valor: r.valor,
+          importable: true,
+          ignorar: false,
+          matchDespesaId: undefined,
+          categoriaId: categoriaAchada ? categoriaAchada.id : '',
+          suggestedCategoriaId: categoriaAchada ? categoriaAchada.id : undefined
+        };
+      });
+      
+      toast.success(`Pronto! IA extraiu ${linhas.length} compras.`, { id: 'ai-toast' });
+      buscarDespesasDoMes(linhas);
+      
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error('O Google Gemini recusou a leitura ou estourou a cota. Tente mais tarde!', { id: 'ai-toast' });
+      setLoading(false);
+    }
+  };
+
+  const handleFileChange = (file: File) => {
+    if (usarIA) {
+      handleFileWithAI(file);
+    } else {
+      if (file.type !== 'application/pdf') {
+        toast.error('O leitor clássico só entende .PDF. Para ler imagens, ligue a Inteligência Artificial!');
+        return;
+      }
+      extrairTextoPdf(file);
     }
   };
 
@@ -254,7 +338,7 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      await extrairTextoPdf(e.dataTransfer.files[0]);
+      handleFileChange(e.dataTransfer.files[0]);
     }
   };
 
@@ -300,48 +384,72 @@ export const ConciliacaoFatura = ({ isOpen, onClose, onImportComplete }: Props) 
                </div>
              ) : (
                <div className="w-full max-w-lg flex flex-col items-center gap-6">
-                 {/* Card Selection */}
-                 <div className="w-full bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-2">1. Selecione o Cartão da Fatura</label>
-                    <select
-                      value={selectedCartao}
-                      onChange={(e) => setSelectedCartao(e.target.value)}
-                      className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-200"
-                    >
-                      <option value="">Selecione um cartão de crédito...</option>
-                      {cartoes.map(c => (
-                        <option key={c.id} value={c.id}>{c.nome} (Limite: R$ {c.limite})</option>
-                      ))}
-                    </select>
-                 </div>
+                  
+                  {/* Toggle IA */}
+                  {config?.geminiApiKey && (
+                    <div className="w-full bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 flex items-center justify-between shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner">
+                          <i className="fa-solid fa-wand-magic-sparkles"></i>
+                        </div>
+                        <div>
+                          <h4 className="font-black text-indigo-900 text-sm">Leitura Inteligente (IA)</h4>
+                          <p className="text-[11px] font-bold text-indigo-700/60 leading-tight mt-0.5">Lê imagens, PDFs do Inter e auto-categoriza.</p>
+                        </div>
+                      </div>
+                      <button 
+                        onClick={() => setUsarIA(!usarIA)}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${usarIA ? 'bg-indigo-600 shadow-inner' : 'bg-slate-300'}`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${usarIA ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                  )}
 
-                 {/* Campo Senha */}
-                 <div className="w-full bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mt-[-10px]">
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-2">2. Senha do PDF (Opcional)</label>
-                    <input 
-                      type="password"
-                      value={senhaPdf}
-                      onChange={e => setSenhaPdf(e.target.value)}
-                      placeholder="Deixe em branco se a fatura não tiver senha..."
-                      className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-200 transition-all font-mono"
-                    />
-                 </div>
+                  {/* Card Selection */}
+                  <div className="w-full bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                     <label className="block text-xs font-bold text-slate-500 uppercase mb-2">1. Selecione o Cartão da Fatura</label>
+                     <select
+                       value={selectedCartao}
+                       onChange={(e) => setSelectedCartao(e.target.value)}
+                       className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-200"
+                     >
+                       <option value="">Selecione um cartão de crédito...</option>
+                       {cartoes.map(c => (
+                         <option key={c.id} value={c.id}>{c.nome} (Limite: R$ {c.limite})</option>
+                       ))}
+                     </select>
+                  </div>
 
-                 <div 
-                   onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={(e) => { if (selectedCartao) handleDrop(e); else toast.error('Selecione um cartão primeiro!') }}
-                   className={`w-full border-4 border-dashed rounded-3xl p-10 flex flex-col items-center justify-center text-center transition-all ${!selectedCartao ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed' : 'border-slate-200 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer group'}`}
-                   onClick={() => { if (selectedCartao) fileInputRef.current?.click(); else toast.error('Selecione um cartão primeiro!') }}
-                 >
-                   <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-lg mb-6 group-hover:scale-110 transition-transform">
-                     <i className="fa-solid fa-upload text-3xl text-purple-500"></i>
-                   </div>
-                   <h3 className="text-lg font-black text-slate-700 mb-2">3. Solte o PDF da sua Fatura aqui</h3>
-                   <p className="text-sm font-medium text-slate-500 mb-6 max-w-xs">Suportamos Nubank, Itaú, Santander, Banco do Brasil e C6.</p>
-                   <button disabled={!selectedCartao} className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-colors">
-                      Procurar no Computador
-                   </button>
-                   <input type="file" className="hidden" accept=".pdf" ref={fileInputRef} onChange={(e) => e.target.files && extrairTextoPdf(e.target.files[0])} />
-                 </div>
+                  {/* Campo Senha */}
+                  {!usarIA && (
+                    <div className="w-full bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mt-[-10px]">
+                       <label className="block text-xs font-bold text-slate-500 uppercase mb-2">2. Senha do PDF (Opcional)</label>
+                       <input 
+                         type="password"
+                         value={senhaPdf}
+                         onChange={e => setSenhaPdf(e.target.value)}
+                         placeholder="Deixe em branco se a fatura não tiver senha..."
+                         className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-200 transition-all font-mono"
+                       />
+                    </div>
+                  )}
+
+                  <div 
+                    onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={(e) => { if (selectedCartao) handleDrop(e); else toast.error('Selecione um cartão primeiro!') }}
+                    className={`w-full border-4 border-dashed rounded-3xl p-10 flex flex-col items-center justify-center text-center transition-all ${!selectedCartao ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed' : 'border-slate-200 hover:border-purple-300 hover:bg-purple-50/30 cursor-pointer group'}`}
+                    onClick={() => { if (selectedCartao) fileInputRef.current?.click(); else toast.error('Selecione um cartão primeiro!') }}
+                  >
+                    <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-lg mb-6 group-hover:scale-110 transition-transform">
+                      <i className={`fa-solid ${usarIA ? 'fa-wand-magic-sparkles text-indigo-500' : 'fa-upload text-purple-500'} text-3xl`}></i>
+                    </div>
+                    <h3 className="text-lg font-black text-slate-700 mb-2">3. Solte {usarIA ? 'a Imagem ou PDF' : 'o PDF da sua Fatura'} aqui</h3>
+                    <p className="text-sm font-medium text-slate-500 mb-6 max-w-xs">{usarIA ? 'Formatos suportados: PNG, JPG, JPEG ou PDF de qualquer banco.' : 'Suportamos apenas PDF do Nubank, Itaú, Santander, Banco do Brasil e C6.'}</p>
+                    <button disabled={!selectedCartao} className="bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-colors">
+                       Procurar no Computador
+                    </button>
+                    <input type="file" className="hidden" accept=".pdf, .png, .jpg, .jpeg" ref={fileInputRef} onChange={(e) => e.target.files && handleFileChange(e.target.files[0])} />
+                  </div>
                </div>
              )}
           </div>

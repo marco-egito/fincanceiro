@@ -39,6 +39,9 @@ export interface Despesa {
   parcelaAtual?: number;
   totalParcelas?: number;
   compraId?: string;
+  recorrente?: boolean;
+  ultimaGeracao?: string;
+  recorrenciaParentId?: string;
 }
 
 interface DespesaPendenteCartao extends Despesa {

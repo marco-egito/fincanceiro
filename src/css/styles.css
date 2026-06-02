@@ -416,6 +416,27 @@ textarea {
   font-size: 0.95rem;
   line-height: 1.5;
   color: var(--gray-800);
+  border: 1px solid var(--gray-200);
+  background-color: var(--gray-50);
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--primary-hover);
+  background-color: white;
+}
+
+input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  background-color: white;
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 4px rgba(42, 59, 78, 0.12) !important;
 }
 
 /* Remove spinner do input type=number (evita sobreposição com R$) */
@@ -515,19 +536,21 @@ input[type="number"] {
    ============================================ */
 
 .card {
-  background: white;
-  border: 1px solid var(--gray-200);
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(209, 204, 197, 0.4); /* Translúcido cor da marca */
+  border-radius: 24px;
   padding: 1.5rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  transition: all 250ms ease-in-out;
+  box-shadow: 0 8px 30px -4px rgba(42, 59, 78, 0.04), 0 2px 8px -2px rgba(0, 0, 0, 0.02);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   margin-bottom: 1.5rem;
 }
 
 .card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-  border-color: var(--primary-color);
-  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -4px rgba(42, 59, 78, 0.09), 0 4px 12px -2px rgba(42, 59, 78, 0.04);
+  border-color: rgba(42, 59, 78, 0.5);
+  transform: translateY(-4px) scale(1.008);
 }
 
 .card h3 {
@@ -789,24 +812,30 @@ input[type="number"] {
 .dark .bg-white,
 .dark .bg-white\/80,
 .dark .bg-white\/90 {
-  background-color: #0f172a !important;
+  background-color: rgba(15, 23, 42, 0.72) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
 }
 
 .dark .bg-slate-50,
 .dark .bg-slate-50\/50 {
-  background-color: #111827 !important;
+  background-color: rgba(17, 24, 39, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
 }
 
 .dark .bg-slate-100,
 .dark .bg-slate-100\/50 {
-  background-color: #1e293b !important;
+  background-color: rgba(30, 41, 59, 0.75) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
 }
 
 .dark .border-slate-50,
 .dark .border-slate-100,
 .dark .border-slate-100\/60,
 .dark .border-slate-200 {
-  border-color: rgba(148, 163, 184, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .dark .text-slate-800,
@@ -828,18 +857,27 @@ input[type="number"] {
 .dark .shadow-lg,
 .dark .shadow-xl,
 .dark .shadow-2xl {
-  box-shadow: 0 18px 45px rgba(2, 6, 23, 0.35) !important;
+  box-shadow: 0 18px 45px rgba(2, 6, 23, 0.55) !important;
 }
 
 .dark #sidebar,
 .dark .modal-content,
 .dark .card {
-  background-color: #0f172a;
-  border-color: rgba(148, 163, 184, 0.16);
+  background-color: rgba(15, 23, 42, 0.75) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+.dark .card:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 20px 48px rgba(2, 6, 23, 0.7) !important;
 }
 
 .dark .modal-overlay {
-  background-color: rgba(2, 6, 23, 0.72);
+  background-color: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
@@ -920,4 +958,63 @@ input[type="number"] {
 .dark .bg-slate-800,
 .dark .bg-slate-900 {
   background-color: #0b1220 !important;
+}
+
+/* Custom styling for page tabs nav container (e.g. id="tour-investimentos-tabs", id="tour-config-tabs") */
+nav[id*="-tabs"] {
+  background-color: rgba(241, 245, 249, 0.65) !important;
+  border: 1px solid rgba(209, 204, 197, 0.4) !important;
+  padding: 4px !important;
+  border-radius: 16px !important;
+}
+
+.dark nav[id*="-tabs"] {
+  background-color: rgba(15, 23, 42, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Individual tab buttons inside these navs */
+nav[id*="-tabs"] button {
+  padding: 8px 18px !important;
+  border-radius: 12px !important;
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  background-color: transparent !important;
+  border: none !important;
+}
+
+/* Tab button text colors in light mode */
+nav[id*="-tabs"] button {
+  color: var(--gray-600) !important;
+}
+
+nav[id*="-tabs"] button:hover {
+  color: var(--primary-color) !important;
+  background-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Active tab button states */
+nav[id*="-tabs"] button.active,
+nav[id*="-tabs"] button[aria-selected="true"] {
+  background-color: white !important;
+  color: #1e3a8a !important; /* blue-900 / primary-color */
+  box-shadow: 0 4px 12px rgba(42, 59, 78, 0.06) !important;
+}
+
+/* Dark Mode tab buttons */
+.dark nav[id*="-tabs"] button {
+  color: #94a3b8 !important; /* slate-400 */
+}
+
+.dark nav[id*="-tabs"] button:hover {
+  color: white !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+.dark nav[id*="-tabs"] button.active,
+.dark nav[id*="-tabs"] button[aria-selected="true"] {
+  background-color: #1e293b !important; /* slate-800 dark active background */
+  color: white !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
 }

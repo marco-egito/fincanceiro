@@ -108,7 +108,7 @@ export const SettingsFamilyTab = () => {
         }}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+      <div id="tour-config-cloud" className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
           <h3 className="text-xl font-black text-slate-800">Convidar para a area familiar</h3>
           <p className="mt-2 text-sm font-medium text-slate-500">
@@ -355,7 +355,7 @@ export const SettingsCardsTab = () => {
         onSubmit={handleSubmit}
       />
 
-      <div className="flex flex-col gap-4 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div id="tour-config-cards" className="flex flex-col gap-4 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h3 className="text-xl font-black text-slate-800">Cartoes de credito da familia</h3>
           <p className="mt-2 text-sm font-medium text-slate-500">
@@ -665,7 +665,7 @@ export const SettingsAccountsTab = () => {
           </label>
         </div>
 
-        <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
+        <div id="tour-config-accounts" className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="text-xl font-black text-slate-800">Contas bancarias</h3>
@@ -749,7 +749,7 @@ export const SettingsNotificationsTab = () => {
   }, [currentUser]);
 
   return (
-    <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
+    <div id="tour-config-notifications" className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
       <h3 className="text-xl font-black text-slate-800">Preferencias de notificacao</h3>
       <p className="mt-2 text-sm font-medium text-slate-500">
         Escolha se deseja receber alertas de vencimento e resumos de acompanhamento.
@@ -895,6 +895,20 @@ export const SettingsSecurityTab = () => {
     if (field === 'showDashboardTutorial') {
       patch.showSystemTutorial = checked;
     }
+    
+    if (checked) {
+      const keyMap: Record<TutorialField, string> = {
+        showDashboardTutorial: 'dashboard',
+        showReceitasTutorial: 'receitas',
+        showDespesasTutorial: 'despesas',
+        showInvestimentosTutorial: 'investimentos',
+        showCartoesTutorial: 'cartoes',
+        showSettingsTutorial: 'configuracoes'
+      };
+      localStorage.removeItem(`financeTutorialSeen:${keyMap[field]}`);
+      window.dispatchEvent(new Event('finance:clear-tutorial-memory'));
+    }
+
     await configRepo.updateConfig(patch);
     toast.success(checked ? 'Tutorial ativado para esta area.' : 'Tutorial automatico desativado para esta area.');
   };
@@ -1080,7 +1094,7 @@ export const SettingsSecurityTab = () => {
         </div>
       </div>
 
-      <div className="rounded-3xl border border-red-100 bg-red-50 p-8">
+      <div id="tour-config-danger" className="rounded-3xl border border-red-100 bg-red-50 p-8">
         <h3 className="text-xl font-black text-red-700">Zona de perigo</h3>
         <p className="mt-2 text-sm font-medium text-red-500">
           A exclusao da conta apagara todos os lancamentos, metas e configuracoes. Esta acao e irreversivel.
